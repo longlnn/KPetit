@@ -1,20 +1,15 @@
-# KPetit 用户手册（兼容索引）
+# Hướng dẫn sử dụng KPetit
 
-**简体中文** · [English](manual.en.md) · [文档中心](zh-cn/README.md) · [返回首页](../README.md)
+Tài liệu hướng dẫn Tiếng Việt đầy đủ của **KPetit** được tổ chức theo từng chủ đề tại [docs/vi-vn/README.md](vi-vn/README.md):
 
-用户手册已按模块拆分为独立章节，请前往 [`docs/zh-cn/manual/`](zh-cn/manual/README.md) 阅读：
+1. [Cài đặt & Bắt đầu nhanh](vi-vn/manual/quick-start.md)
+2. [Kết nối cửa sổ game, Tỷ lệ màn hình & HDR](vi-vn/manual/connection.md)
+3. [Nhận thưởng hàng ngày & Tự tìm đường 3D](vi-vn/manual/features/daily.md)
+4. [Tự động câu cá đa địa hình](vi-vn/manual/features/fishing.md)
+5. [Tự động nấu ăn an toàn](vi-vn/manual/features/cooking.md)
+6. [Trợ lý thường trú (12 tiện ích — F9)](vi-vn/manual/features/resident-assist.md)
+7. [Bàn công cụ & Sổ tay ngoại tuyến](vi-vn/manual/features/workbenches.md)
+8. [Cài đặt, Giao diện Petit Planet, WebUI & Thông báo](vi-vn/manual/settings.md)
+9. [Câu hỏi thường gặp & Xử lý lỗi](vi-vn/manual/faq.md)
 
-- [手册导览与主界面](zh-cn/manual/README.md)
-- [快速开始与安装](zh-cn/manual/quick-start.md)
-- [连接、画面与 HDR](zh-cn/manual/connection.md)
-- [功能与任务队列](zh-cn/manual/features/README.md)
-  - [日常领奖与自动寻路](zh-cn/manual/features/daily.md)
-  - [自动钓鱼](zh-cn/manual/features/fishing.md)
-  - [自动做菜](zh-cn/manual/features/cooking.md)
-  - [常驻辅助（11 项）](zh-cn/manual/features/resident-assist.md)
-  - [内置规划工作台](zh-cn/manual/features/workbenches.md)
-- [设置、主题与更新](zh-cn/manual/settings.md)
-- [AI 助手与 MCP 接入](zh-cn/manual/ai-assistant.md)
-- [常见问题与排障](zh-cn/manual/faq.md)
-
-协议与开发者资料见[协议规范](zh-cn/protocol/README.md)与[开发文档](zh-cn/develop/README.md)。
+Quay về trang chủ: [README.md](../README.md)

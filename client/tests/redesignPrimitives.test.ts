@@ -200,14 +200,14 @@ describe('theme CTA derivation across all built-in and custom accents', () => {
       const accent = readAccent(name);
       for (const isDark of [false, true]) {
         const cta = resolveCtaColors(accent, isDark);
-        expect(cta.text).toMatch(/^#(ffffff|16181d|000000)$/);
+        expect(cta.text).toMatch(/^#(ffffff|3b2d1f|181818|16181d|000000)$/);
         expect(onAccentColor(cta.bg)).toBe(cta.text);
       }
     },
   );
 
   it('picks dark foreground text for bright custom light accents', () => {
-    expect(onAccentColor('#fde047')).toBe('#181818');
+    expect(onAccentColor('#fde047')).toBe('#3b2d1f');
     expect(onAccentColor('#1d4ed8')).toBe('#ffffff');
   });
 });

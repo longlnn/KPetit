@@ -166,7 +166,7 @@ class FetchAndCliTests(unittest.TestCase):
                 return self._buf.read()
 
         with mock.patch.object(mod.urllib.request, "urlopen", side_effect=[_FakeResp(r) for r in responses]) as mocked:
-            files = mod.fetch_pr_files("architect9331", "KPetit", 999, "tok")
+            files = mod.fetch_pr_files("longlnn", "KPetit", 999, "tok")
 
         self.assertEqual(mocked.call_count, 2)
         self.assertEqual(len(files), 101)
@@ -244,7 +244,7 @@ class FetchAndCliTests(unittest.TestCase):
         )
         with mock.patch.object(mod.urllib.request, "urlopen", side_effect=_fake_urlopen):
             mod.publish_commit_status(
-                "architect9331",
+                "longlnn",
                 "KPetit",
                 "abcdef1234567890",
                 "tok",
@@ -304,7 +304,7 @@ class FetchAndCliTests(unittest.TestCase):
             self.assertEqual(rc, 0)
             publish_mock.assert_called_once()
             args, kwargs = publish_mock.call_args
-            self.assertEqual(args[:3], ("architect9331", "KPetit", "f1aa416c39123fc6f763596c454d69de7b5d3e32"))
+            self.assertEqual(args[:3], ("longlnn", "KPetit", "f1aa416c39123fc6f763596c454d69de7b5d3e32"))
             self.assertTrue(kwargs["result"].passed)
             self.assertEqual(
                 kwargs["target_url"],

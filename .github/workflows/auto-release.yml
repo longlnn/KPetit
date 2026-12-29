@@ -1,0 +1,189 @@
+name: Auto Release (Windows x64)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Phiên bản phát hành (vd: 0.0.1, 0.1.0). Để trống để tự tăng từ 0.0.1.'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kpetit-auto-release
+  cancel-in-progress: false
+
+jobs:
+  resolve-version:
+    name: Resolve Next Release Version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      should_release: ${{ steps.version.outputs.should_release }}
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compute next semantic version starting from 0.0.1
+        id: version
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.version || '' }}
+          COMMIT_MSG: ${{ github.event.head_commit.message || '' }}
+        run: |
+          python3 - <<'PY'
+          import os, re, subprocess
+
+          event_name = os.environ.get("EVENT_NAME", "")
+          commit_msg = os.environ.get("COMMIT_MSG", "")
+          input_ver = os.environ.get("INPUT_VERSION", "").strip().lstrip("vV")
+
+          if event_name == "push" and ("[skip release]" in commit_msg.lower() or "[skip ci]" in commit_msg.lower()):
+              with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+                  fh.write("should_release=false\n")
+              print("Skipping release due to [skip release] / [skip ci] marker.")
+              raise SystemExit(0)
+
+          if input_ver:
+              if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?", input_ver):
+                  raise SystemExit(f"Invalid version format: {input_ver}")
+              version = input_ver
+          else:
+              tags_out = subprocess.check_output(["git", "tag", "-l", "v*"], text=True)
+              semver_tags = []
+              for raw in tags_out.splitlines():
+                  m = re.fullmatch(r"v(\d+)\.(\d+)\.(\d+)", raw.strip())
+                  if m:
+                      semver_tags.append((int(m.group(1)), int(m.group(2)), int(m.group(3))))
+              if not semver_tags:
+                  version = "0.0.1"
+              else:
+                  major, minor, patch = max(semver_tags)
+                  version = f"{major}.{minor}.{patch + 1}"
+
+          tag = f"v{version}"
+          print(f"Resolved release version: {version} (tag: {tag})")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write("should_release=true\n")
+              fh.write(f"version={version}\n")
+              fh.write(f"tag={tag}\n")
+          PY
+
+  build-and-release:
+    name: Build Windows x64 & Publish Release
+    needs: resolve-version
+    if: needs.resolve-version.outputs.should_release == 'true'
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Exclude build directories from Windows Defender
+        shell: pwsh
+        run: |
+          try {
+            $paths = @(
+              $env:GITHUB_WORKSPACE,
+              (Join-Path $env:USERPROFILE '.cargo')
+            ) | Where-Object { $_ }
+            foreach ($p in $paths) {
+              Add-MpPreference -ExclusionPath $p -ErrorAction SilentlyContinue
+            }
+          } catch {
+            Write-Warning "Skipping Windows Defender exclusion: $_"
+          }
+
+      - name: Stamp target version in interface.json
+        shell: pwsh
+        env:
+          TARGET_VERSION: ${{ needs.resolve-version.outputs.version }}
+        run: |
+          python -c "import json, os, pathlib; p = pathlib.Path('interface.json'); data = json.loads(p.read_text(encoding='utf-8-sig')); data['version'] = os.environ['TARGET_VERSION']; p.write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')"
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Restore runtime download cache
+        uses: actions/cache@v5
+        with:
+          path: .build/downloads
+          key: runtime-downloads-v1-${{ runner.os }}-${{ hashFiles('build/runtime.lock.json') }}
+
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: client/package.json
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+          cache-dependency-path: client/pnpm-lock.yaml
+
+      - name: Install pinned Rust toolchain
+        shell: pwsh
+        run: rustup show
+
+      - name: Restore Rust compilation cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: client/src-tauri
+          prefix-key: v1-rust-release
+          cache-on-failure: false
+
+      - name: Build Windows desktop client
+        shell: pwsh
+        env:
+          CARGO_INCREMENTAL: '0'
+        run: ./scripts/build.ps1 -Action Build
+
+      - name: Package Windows x64 portable archive and installer
+        shell: pwsh
+        env:
+          INTEGRITY_SIGNING_KEY: ${{ secrets.INTEGRITY_SIGNING_KEY }}
+          KPETIT_REQUIRE_INTEGRITY_SIGNATURE: '0'
+        run: |
+          uv run --no-project python scripts/release.py package --installer auto
+          if ($LASTEXITCODE -ne 0) { throw 'Release packaging failed' }
+
+      - name: Upload workflow build artifacts
+        uses: actions/upload-artifact@v6
+        with:
+          name: KPetit-${{ needs.resolve-version.outputs.tag }}-Windows-x64
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.resolve-version.outputs.tag }}
+          RELEASE_VER: ${{ needs.resolve-version.outputs.version }}
+          TARGET_SHA: ${{ github.sha }}
+        run: |
+          $files = Get-ChildItem -Path artifacts -File | ForEach-Object { $_.FullName }
+          if (-not $files) { throw "No release files found in artifacts/" }
+
+          gh release view $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:RELEASE_TAG @files --repo $env:GITHUB_REPOSITORY --clobber
+          } else {
+            gh release create $env:RELEASE_TAG @files `
+              --repo $env:GITHUB_REPOSITORY `
+              --target $env:TARGET_SHA `
+              --title "KPetit $env:RELEASE_TAG" `
+              --generate-notes
+          }
+          if ($LASTEXITCODE -ne 0) { throw "Failed to publish GitHub Release $env:RELEASE_TAG" }
