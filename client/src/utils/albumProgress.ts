@@ -166,6 +166,8 @@ const OCR_ALIASES = new Map<string, string>([
   ['梦幻蒜蓉海鲜咖哩', '梦幻蒜蓉海鲜咖'],
   // 不是读错：游戏里叫「三角簇眉」，图鉴资料里少一个字
   ['三角簇眉', '三角眉'],
+  // Vietnamese game calls 水稻 "Lúa Nước" (while older wiki data used "Lúa Gạo" / 稻米)
+  ['稻米', '水稻'],
 ]);
 
 // Only character variants found in album names. Keep lookalike guesses out of overwrite mode.

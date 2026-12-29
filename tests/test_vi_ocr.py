@@ -55,6 +55,9 @@ class ViOcrTests(unittest.TestCase):
         self.assertEqual(normalize_vi_game_name("Cá Koi Callco"), "三色锦鲤")
         self.assertEqual(normalize_zh_recipe_name("Bánh Quy Đám Mây"), "云朵小饼干")
         self.assertEqual(normalize_zh_recipe_name("Bắp Cải Tươi Tốt"), "丰硕卷心菜")
+        self.assertEqual(normalize_zh_recipe_name("Lúa nước"), "水稻")
+        self.assertEqual(normalize_vi_game_name("Lúa Nước"), "水稻")
+        self.assertEqual(normalize_vi_game_name("Lua nuoc"), "水稻")
         # Furniture & clothing Vietnamese names bundled from aggregatorViNames.json & living.json
         self.assertEqual(normalize_vi_game_name("Băng Đô Thời Gian 2027"), "2027时光发箍")
         self.assertEqual(normalize_vi_game_name("Vợt Côn Trùng Đêm Sao"), "星夜捕虫网")
