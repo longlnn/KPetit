@@ -58,7 +58,7 @@ export function ScheduleReset() {
     const key = marketSource(server);
     const name = t(`settings.aggregatorSource.short.${key}`);
     const hours = SERVER_UTC_HOURS[server];
-    const offset = `UTC${hours > 0 ? '+' : ''}${hours}`;
+    const offset = `GMT${hours > 0 ? '+' : ''}${hours}`;
     return {
       value: server,
       label: `${name} (${offset})`,

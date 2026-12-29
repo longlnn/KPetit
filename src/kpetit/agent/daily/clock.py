@@ -27,7 +27,7 @@ def _read_timezone(path: Path, mtime_ns: int) -> timezone:
     server = settings.get("gameServer")
     if server not in ("cn", "asia", "cht", "us", "eu"):
         server = str(settings.get("aggregatorSource", "")).removeprefix("gameta_")
-    return timezone(timedelta(hours={"us": -5, "eu": 1}.get(server, 8)))
+    return timezone(timedelta(hours={"asia": 7, "us": -5, "eu": 1}.get(server, 8)))
 
 
 def server_timezone() -> timezone:

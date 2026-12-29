@@ -21,7 +21,7 @@ export function AggregatorSection() {
         options={GAME_SERVERS.map(value => {
           const hours = SERVER_UTC_HOURS[value];
           const name = t(`settings.aggregatorSource.short.${marketSource(value)}`);
-          return { value, label: `${name} (UTC${hours > 0 ? '+' : ''}${hours})` };
+          return { value, label: `${name} (GMT${hours > 0 ? '+' : ''}${hours})` };
         })}
         onChange={value => {
           const selected = parseGameServer(value);

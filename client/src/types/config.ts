@@ -113,7 +113,7 @@ export type GameServer = typeof GAME_SERVERS[number];
 
 // Fixed UTC offsets from the in-game Weather Clock, independent of host DST.
 export const SERVER_UTC_HOURS: Record<GameServer, number> = {
-  cn: 8, asia: 8, us: -5, eu: 1, cht: 8,
+  cn: 8, asia: 7, us: -5, eu: 1, cht: 8,
 };
 
 // Use UTC accessors on this shifted date to read the game's wall clock.

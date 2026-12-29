@@ -3,6 +3,7 @@ use chrono::{DateTime, Duration, Utc};
 
 pub fn server_hours(server: Option<&str>) -> i64 {
     match server {
+        Some("asia") => 7,
         Some("us") => -5,
         Some("eu") => 1,
         _ => 8,
