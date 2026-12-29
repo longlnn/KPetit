@@ -25,6 +25,7 @@ import {
 import { recallChoices, rememberChoices } from '@/utils/albumCorrections';
 import { apiGet } from '@/utils/backendApi';
 import i18n from '@/i18n';
+import { localizeScanLine } from '@/utils/localizeScanLine';
 import { isTauri } from '@/utils/paths';
 import { syncCollectedIngredients } from '@/services/cuisineCollectedSync';
 import { cuisineDishProgressStorage } from '@/stores/cuisineRecordStore';
@@ -124,7 +125,7 @@ function safeReportLines(report: AlbumSyncReport | null | undefined): string[] {
   if (!Array.isArray(report?.lines)) return [];
   return report.lines
     .filter((line): line is string => typeof line === 'string')
-    .map((line) => line === OPEN_ALBUM_HOME_LINE ? i18n.t('album.openHome') : line);
+    .map((line) => line === OPEN_ALBUM_HOME_LINE ? i18n.t('album.openHome') : localizeScanLine(line));
 }
 
 async function readAlbumReport(session: string): Promise<AlbumSyncReport | null> {

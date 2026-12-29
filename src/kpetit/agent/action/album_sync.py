@@ -30,6 +30,7 @@ from kpetit.agent.navigation.models import GameWindowClosed
 from kpetit.agent.registration import agent_action
 from kpetit.agent.runtime_paths import data_directory
 from kpetit.agent.task_control import TaskStopped
+from kpetit.agent.vi_text import normalize_vi_game_name
 from kpetit.agent.zh_text import normalize_zh_ocr, normalize_zh_recipe_name, to_simplified
 from kpetit.paths import app_root
 
@@ -365,8 +366,8 @@ class Reader:
         if not detail:
             return ""
         hits = detail.filtered_results or detail.all_results or ()
-        text = "".join(
-            str(hit.text) for hit in hits if isinstance(hit, OCRResult)
+        text = " ".join(
+            str(hit.text).strip() for hit in hits if isinstance(hit, OCRResult) and str(hit.text).strip()
         ).strip()
         if text:
             return text
@@ -380,6 +381,9 @@ class Reader:
         text = raw_name.strip()
         if not text:
             return ""
+        vi_resolved = normalize_vi_game_name(text)
+        if vi_resolved != text:
+            text = vi_resolved
         if tab in ("fish", "land", "star"):
             entry = lookup_creature(text)
             if entry is not None:

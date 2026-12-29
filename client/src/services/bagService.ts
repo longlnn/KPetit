@@ -2,6 +2,7 @@
 import { create } from 'zustand';
 import { invoke } from '@tauri-apps/api/core';
 import i18n from '@/i18n';
+import { localizeScanLine } from '@/utils/localizeScanLine';
 import { loadLivingCatalogs } from '@/utils/albumProgress';
 import { apiGet } from '@/utils/backendApi';
 import { BAG_SECTIONS, bagShelves, countBag, type BagResults, type BagShelves } from '@/utils/bagLiving';
@@ -67,7 +68,9 @@ function notifyToast(kind: 'success' | 'error', message: string): void {
 }
 
 const linesOf = (report: BagReport | null): string[] =>
-  Array.isArray(report?.lines) ? report.lines.filter((line): line is string => typeof line === 'string') : [];
+  Array.isArray(report?.lines)
+    ? report.lines.filter((line): line is string => typeof line === 'string').map(localizeScanLine)
+    : [];
 
 function readBagReport(session: string): Promise<BagReport | null> {
   return isTauri()

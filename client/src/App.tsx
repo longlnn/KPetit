@@ -103,7 +103,7 @@ function App() {
 
   // 计算显示标题（根据 ProjectInterface V2 协议）
   const getDisplayTitle = () => {
-    if (!projectInterface) return { title: 'MXU', subtitle: 'MaaFramework 下一代通用 GUI' };
+    if (!projectInterface) return { title: 'KPetit', subtitle: 'Trợ lý tự động hóa Petit Planet' };
 
     const langKey = getInterfaceLangKey(language);
     const translations = interfaceTranslations[langKey];
@@ -121,7 +121,7 @@ function App() {
     // 副标题：使用 description（支持国际化）或默认
     const subtitle = projectInterface.description
       ? resolveI18nText(projectInterface.description, translations)
-      : 'MaaFramework 下一代通用 GUI';
+      : 'Trợ lý tự động hóa Petit Planet';
 
     return { title, subtitle };
   };

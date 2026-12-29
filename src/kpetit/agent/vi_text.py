@@ -6,24 +6,28 @@ occasionally drop spaces between words in multi-word UI lines.
 
 Design goals:
 - Keep raw `OCRHit.text` intact for diagnostics, UIDs, English text, and custom names.
-- Normalize recognized Vietnamese Petit Planet UI phrases and official item/fish/crop/
-  dish/creature/NPC names (bundled in `resource/data/vi_names.json`, sourced from
-  gameta.gg/petit-planet/vi) into KPetit's canonical Simplified Chinese keywords during
-  text matching.
+- Normalize recognized Vietnamese Petit Planet UI phrases, album section/tab headers
+  (preserving collection progress counts like `48/96`), and ~5,000+ official Vietnamese
+  item/fish/crop/flower/dish/creature/NPC/furniture/clothing names (bundled in
+  `resource/data/vi_names.json`, sourced from gameta.gg/petit-planet/vi) into KPetit's
+  canonical Simplified Chinese keywords during text matching.
 - Never alter Chinese strings, UIDs, or generic English UI strings.
 """
 from __future__ import annotations
 
+from difflib import SequenceMatcher
 from functools import lru_cache
 import json
 from pathlib import Path
 import re
+from typing import Any
 import unicodedata
 
 from kpetit.paths import app_root
 
 _CJK_RE = re.compile(r"[\u3400-\u9fff]")
 _PUNCT_SPACE_RE = re.compile(r"[\s.,!?:;·•()\[\]「」【】\-_/\"'“”‘’~`…]+")
+_COUNT_RE = re.compile(r"\b\d+\s*/\s*\d+\b")
 _VI_DIACRITIC_RE = re.compile(
     r"[ăâđêôơưáàảãạấầẩẫậắằẳẵặéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ"
     r"ĂÂĐÊÔƠƯÁÀẢÃẠẤẦẨẪẬẮẰẲẴẶÉÈẺẼẸẾỀỂỄỆÍÌỈĨỊÓÒỎÕỌỐỒỔỖỘỚỜỞỠỢÚÙỦŨỤỨỪỬỮỰÝỲỶỸỴ]"
@@ -48,7 +52,7 @@ def vi_fold_ascii(text: str) -> str:
 
 
 # Exact / button-level Vietnamese UI aliases (Vietnamese -> canonical Simplified Chinese).
-# Includes short single-word button labels that are safe for exact match (not substring replacement).
+# Includes short single-word button/tab labels safe for exact match (or header match with count).
 VI_EXACT_UI_ALIASES: dict[str, str] = {
     # Buttons & generic actions
     "xác nhận": "确认",
@@ -91,11 +95,132 @@ VI_EXACT_UI_ALIASES: dict[str, str] = {
     "kỳ vật": "奇物商城",
     "nhà nhỏ": "小栖地",
     "thông báo": "提示",
+    # Album sections & short tab titles (Omnidex / 万象收藏)
+    "sinh vật": "生物",
+    "thực vật": "植物",
+    "món ăn": "菜肴",
+    "ẩm thực": "菜肴",
+    "món ngon": "菜肴",
+    "nội thất": "家具",
+    "trang phục": "服饰",
+    "quần áo": "服饰",
+    "tạp hóa": "杂物",
+    "linh tinh": "杂物",
+    "thủy sinh": "水生",
+    "thuỷ sinh": "水生",
+    "cá": "水生",
+    "trên cạn": "陆地",
+    "lục địa": "陆地",
+    "côn trùng": "陆地",
+    "bờ biển": "海岸",
+    "ven biển": "海岸",
+    "bãi biển": "海岸",
+    "cây trồng": "作物",
+    "nông sản": "作物",
+    "nông trại": "作物",
+    "hoa": "花",
+    "hoa cỏ": "花",
+    "loài hoa": "花",
+    # Furniture & clothing tab titles (verified against living.json vi labels)
+    "bộ": "套组",
+    "sinh hoạt": "起居",
+    "tính năng": "功能家具",
+    "chức năng": "功能家具",
+    "kiến trúc": "硬装",
+    "trang trí": "装饰物",
+    "cây xanh": "绿植",
+    "cây cảnh": "绿植",
+    "ngoài trời": "户外布设",
+    "khác": "其他",
+    "áo": "上装",
+    "quần": "下装",
+    "quần/váy": "下装",
+    "quần váy": "下装",
+    "vớ": "袜子",
+    "tất": "袜子",
+    "giày": "鞋子",
+    "phụ kiện": "饰品",
+    "tóc": "头发",
+    "kiểu tóc": "头发",
+    "lông mày": "眉毛",
+    "mắt": "眼睛",
+    "công cụ": "工具",
+    # Backpack & cooking tabs / proficiency tiers
+    "sắp xếp": "排序",
+    "đơn giản": "简单",
+    "đặc trưng": "招牌",
+    "chiêu bài": "招牌",
+    "tiệc": "宴客",
+    "bí truyền": "秘制",
+    "nhập môn": "入门",
+    "thành thạo": "掌握",
+    "thuần thục": "熟练",
+    "hoàn hảo": "完美",
 }
 
 # Multi-word Vietnamese UI phrases safe for both exact and substring matching.
 # Ordered longest-first when compiled.
 VI_PHRASE_UI_ALIASES: dict[str, str] = {
+    # Album / Omnidex headers, sections & tabs
+    "bộ sưu tập vạn tượng": "万象收藏",
+    "vạn tượng sưu tập": "万象收藏",
+    "bộ sưu tập": "万象收藏",
+    "điểm sưu tập": "收藏值",
+    "giá trị sưu tập": "收藏值",
+    "sinh vật thủy sinh": "生物 水生",
+    "sinh vật thuỷ sinh": "生物 水生",
+    "sinh vật trên cạn": "生物 陆地",
+    "sinh vật bờ biển": "生物 海岸",
+    "sinh vật ven biển": "生物 海岸",
+    "sinh vật nước": "水生",
+    "thủy sinh": "水生",
+    "thuỷ sinh": "水生",
+    "trên cạn": "陆地",
+    "lục địa": "陆地",
+    "bờ biển": "海岸",
+    "ven biển": "海岸",
+    "bãi biển": "海岸",
+    "cây trồng": "作物",
+    "nông trại": "作物",
+    "nông sản": "作物",
+    "loài hoa": "花",
+    "hoa cỏ": "花",
+    "sinh vật": "生物",
+    "thực vật": "植物",
+    "món ăn": "菜肴",
+    "ẩm thực": "菜肴",
+    "nội thất chức năng": "功能家具",
+    "nội thất cơ bản": "起居",
+    "nội thất liền": "硬装",
+    "đồ trang trí": "装饰物",
+    "bố trí ngoài trời": "户外布设",
+    "ngoài trời": "户外布设",
+    "cây xanh": "绿植",
+    "cây cảnh": "绿植",
+    "nội thất": "家具",
+    "bộ nội thất": "套组",
+    "bộ trang phục": "套装",
+    "đồ liền thân": "连体装",
+    "váy liền": "连体装",
+    "quần/váy": "下装",
+    "quần váy": "下装",
+    "phụ kiện": "饰品",
+    "kiểu tóc": "头发",
+    "lông mày": "眉毛",
+    "công cụ": "工具",
+    "trang phục": "服饰",
+    "quần áo": "服饰",
+    "tạp hóa": "杂物",
+    # Backpack sorting & cooking UI
+    "thứ tự mặc định": "默认顺序",
+    "theo phẩm chất": "按品质",
+    "theo số lượng": "按数量",
+    "theo thời gian nhận": "按获取",
+    "giá bán": "出售价格",
+    "bắt đầu nấu ăn": "开始烹饪",
+    "bắt đầu nấu": "开始烹饪",
+    "thiếu nguyên liệu": "食材不足",
+    "chờ thành thạo": "待掌握",
     # Start game / Title screen / Update / Restart / Login
     "nhấn vào màn hình để vào trò chơi": "点击屏幕进入游戏",
     "nhấn vào màn hình để vào game": "点击屏幕进入游戏",
@@ -152,6 +277,7 @@ VI_PHRASE_UI_ALIASES: dict[str, str] = {
     "nhận được vật phẩm": "获得物品",
     "vật phẩm nhận được": "获得物品",
     "nhận vật phẩm": "获得物品",
+    "chúc mừng nhận được": "恭喜获得",
     "nhận thưởng": "领取奖励",
     "phúc lợi hằng ngày thẻ tháng": "种星月卡每日福利",
     "phúc lợi ngày thẻ tháng": "种星月卡每日福利",
@@ -165,12 +291,11 @@ VI_PHRASE_UI_ALIASES: dict[str, str] = {
     "trung tâm sự kiện": "活动中心",
     "dấu chân loomix": "络米足迹",
     "dấu chân lomi": "络米足迹",
-    "vạn tượng sưu tập": "万象收藏",
-    "bộ sưu tập": "万象收藏",
     "đơn hàng sao": "星订单",
     "hộp thư": "飞件箱",
     "phi kiện hộp": "飞件箱",
     "hướng dẫn chợ ngân hà": "街市导览",
+    "chợ phiên ngân hà": "星空街市",
     "chợ ngân hà": "星空街市",
     "cửa hàng kỳ vật": "奇物商城",
     "tiệm của glenn": "格连商店",
@@ -259,7 +384,7 @@ def _build_lookup_tables(
         fk = vi_fold_ascii(vi_key)
         # Only register accent-folded ASCII lookup for multi-word or distinctive Vietnamese keys
         # (avoid short ambiguous ASCII words colliding with English strings).
-        if fk and (len(fk) >= 6 or _VI_DIACRITIC_RE.search(vi_key) and len(fk) >= 4):
+        if fk and (len(fk) >= 6 or (_VI_DIACRITIC_RE.search(vi_key) and len(fk) >= 4)):
             ascii_map.setdefault(fk, zh_val)
     return compact_map, ascii_map
 
@@ -288,27 +413,33 @@ _PHRASE_ASCII_ITEMS: tuple[tuple[str, str], ...] = tuple(
 
 
 @lru_cache(maxsize=1)
-def _load_vi_game_names() -> tuple[dict[str, str], dict[str, str], tuple[tuple[str, str], ...]]:
-    """Load official Vietnamese -> Simplified Chinese item/creature/dish/NPC/set names."""
+def _load_vi_game_names() -> tuple[
+    dict[str, str],
+    dict[str, str],
+    tuple[tuple[str, str], ...],
+    tuple[tuple[str, str], ...],
+]:
+    """Load official Vietnamese -> Simplified Chinese item/creature/dish/NPC/furniture/clothing names."""
     candidates = (
         app_root() / "resource" / "data" / "vi_names.json",
         Path(__file__).resolve().parents[3] / "resource" / "data" / "vi_names.json",
     )
-    data: dict[str, object] = {}
+    raw_data: dict[str, Any] = {}
     for path in candidates:
         if path.is_file():
             try:
-                loaded = json.loads(path.read_text(encoding="utf-8"))
+                loaded: Any = json.loads(path.read_text(encoding="utf-8"))
                 if isinstance(loaded, dict):
-                    data = loaded
+                    raw_data = loaded
                     break
             except (OSError, ValueError):
                 continue
 
     compact_map: dict[str, str] = {}
     ascii_map: dict[str, str] = {}
-    for section in ("names", "album_sets"):
-        table = data.get(section)
+    handbook_substring_map: dict[str, str] = {}
+    for section in ("names", "album_sets", "living_names"):
+        table = raw_data.get(section)
         if not isinstance(table, dict):
             continue
         for zh_name, vi_name in table.items():
@@ -317,27 +448,51 @@ def _load_vi_game_names() -> tuple[dict[str, str], dict[str, str], tuple[tuple[s
             ck = vi_compact(vi_name)
             if ck and ck not in compact_map:
                 compact_map[ck] = zh_name
+                if section in ("names", "album_sets") and len(ck) >= 5:
+                    handbook_substring_map[ck] = zh_name
             fk = vi_fold_ascii(vi_name)
-            # Keep ASCII-folded names only for Vietnamese-accented or multi-word / proper NPC names >= 5 chars
             if fk and len(fk) >= 5 and fk not in ascii_map:
                 ascii_map[fk] = zh_name
 
-    # Longest-first compact entries for substring extraction (e.g. catch dialogues / toasts)
+    # Longest-first compact entries for substring extraction in dialogue/toasts (handbook items only)
     substring_items = tuple(
-        sorted(
-            ((k, v) for k, v in compact_map.items() if len(k) >= 5),
-            key=lambda item: len(item[0]),
-            reverse=True,
-        )
+        sorted(handbook_substring_map.items(), key=lambda item: len(item[0]), reverse=True)
     )
-    return compact_map, ascii_map, substring_items
+    # Index for conservative fuzzy nameplate matching on folded ASCII keys
+    fuzzy_items = tuple(ascii_map.items())
+    return compact_map, ascii_map, substring_items, fuzzy_items
 
 
-def normalize_vi_game_name(text: str) -> str:
-    """Map an official Vietnamese item/fish/crop/dish/creature/NPC/set name to Simplified Chinese."""
+def _fuzzy_match_vi_name(fk: str, fuzzy_items: tuple[tuple[str, str], ...]) -> str | None:
+    """Return a unique close match (>= 0.86 similarity, clear margin >= 0.04) for tiny OCR typos."""
+    n = len(fk)
+    if n < 6:
+        return None
+    best_score = 0.0
+    second_score = 0.0
+    best_zh: str | None = None
+    max_len_diff = max(2, n // 5)
+    for cand_fk, zh_name in fuzzy_items:
+        if abs(len(cand_fk) - n) > max_len_diff:
+            continue
+        score = SequenceMatcher(None, fk, cand_fk).ratio()
+        if score > best_score:
+            if zh_name != best_zh:
+                second_score = best_score
+            best_score = score
+            best_zh = zh_name
+        elif zh_name != best_zh and score > second_score:
+            second_score = score
+    if best_zh is not None and best_score >= 0.86 and (best_score - second_score) >= 0.04:
+        return best_zh
+    return None
+
+
+def normalize_vi_game_name(text: str, *, fuzzy: bool = True) -> str:
+    """Map an official Vietnamese item/fish/crop/flower/dish/creature/NPC/living name to Simplified Chinese."""
     if not text or _CJK_RE.search(text):
         return text
-    compact_map, ascii_map, _ = _load_vi_game_names()
+    compact_map, ascii_map, _, fuzzy_items = _load_vi_game_names()
     ck = vi_compact(text)
     if not ck:
         return text
@@ -345,61 +500,85 @@ def normalize_vi_game_name(text: str) -> str:
     if hit is not None:
         return hit
     fk = vi_fold_ascii(text)
+    if not fk:
+        return text
     hit = ascii_map.get(fk)
     if hit is not None:
         return hit
+    if fuzzy and (_VI_DIACRITIC_RE.search(text) or " " in text.strip()):
+        fuzzy_hit = _fuzzy_match_vi_name(fk, fuzzy_items)
+        if fuzzy_hit is not None:
+            return fuzzy_hit
     return text
 
 
 def normalize_vi_ocr(text: str) -> str:
     """Normalize recognized Vietnamese game UI text to canonical Simplified Chinese.
 
+    Preserves numeric progress counts (e.g. `48/96`, `12/20`) for album/header readers.
     Returns `text` unchanged for Chinese text, UIDs, and generic English strings.
     """
     if not text or _CJK_RE.search(text):
         return text
 
-    ck = vi_compact(text)
+    counts = _COUNT_RE.findall(text)
+    label_only = _COUNT_RE.sub(" ", text).strip() if counts else text
+    count_suffix = (" " + " ".join(c.replace(" ", "") for c in counts)) if counts else ""
+
+    ck = vi_compact(label_only)
     if not ck:
         return text
 
-    # 1. Exact UI / button / phrase match (handles dropped spaces like "Nhậntấtcả")
+    # 1. Exact UI / button / header / tab match (handles dropped spaces like "Nhậntấtcả" or "Thủysinh 48/96")
     exact = _EXACT_COMPACT.get(ck)
     if exact is not None:
-        return exact
+        return f"{exact}{count_suffix}"
 
-    # 2. Exact official Vietnamese game name (fish, crop, dish, creature, NPC, album set)
-    compact_names, ascii_names, substring_names = _load_vi_game_names()
-    name_hit = compact_names.get(ck)
-    if name_hit is not None:
-        return name_hit
+    # 2. Exact official Vietnamese game name (fish, crop, flower, dish, creature, NPC, furniture, clothing)
+    compact_names, ascii_names, substring_names, _ = _load_vi_game_names()
+    if not counts:
+        name_hit = compact_names.get(ck)
+        if name_hit is not None:
+            return name_hit
 
     # 3. Accent-folded exact match for multi-word / distinctive Vietnamese phrases or names
-    fk = vi_fold_ascii(text)
-    has_vi_accent = bool(_VI_DIACRITIC_RE.search(text))
+    fk = vi_fold_ascii(label_only)
+    has_vi_accent = bool(_VI_DIACRITIC_RE.search(label_only))
     if fk:
         exact_ascii = _EXACT_ASCII.get(fk)
         if exact_ascii is not None:
-            return exact_ascii
-        name_ascii = ascii_names.get(fk)
-        if name_ascii is not None:
-            return name_ascii
+            return f"{exact_ascii}{count_suffix}"
+        if not counts:
+            name_ascii = ascii_names.get(fk)
+            if name_ascii is not None:
+                return name_ascii
 
-    # 4. Substring phrase normalization for sentences / toasts / modals
-    #    (e.g. "Đổi thành công! Vui lòng vào hộp thư để nhận" or "Mất kết nối mạng (2001/4)")
+    # 4. Substring phrase normalization for headers / sentences / toasts / modals
+    #    (e.g. "Sinh vật Thủy sinh 48/96" -> "生物 水生 48/96",
+    #          "Đổi thành công! Vui lòng vào hộp thư để nhận" -> "兑换成功 飞件箱")
     matched_parts: list[str] = []
     remaining_ck = ck
     for vi_ck, zh_val in _PHRASE_COMPACT_ITEMS:
         if vi_ck in remaining_ck:
-            matched_parts.append(zh_val)
+            if zh_val not in matched_parts:
+                matched_parts.append(zh_val)
             remaining_ck = remaining_ck.replace(vi_ck, " ")
 
     if not matched_parts and fk:
         remaining_fk = fk
         for vi_fk, zh_val in _PHRASE_ASCII_ITEMS:
             if vi_fk in remaining_fk:
-                matched_parts.append(zh_val)
+                if zh_val not in matched_parts:
+                    matched_parts.append(zh_val)
                 remaining_fk = remaining_fk.replace(vi_fk, " ")
+
+    # Also check short exact tab tokens when paired with a progress count (e.g. "Sinh vật Hoa 12/40" or "Cá 48/96")
+    if counts and remaining_ck.strip():
+        for tok in label_only.split():
+            tok_ck = vi_compact(tok)
+            tok_zh = _EXACT_COMPACT.get(tok_ck)
+            if tok_zh and tok_zh not in matched_parts:
+                matched_parts.append(tok_zh)
 
     # Also extract any embedded official Vietnamese item/fish/creature/dish name in Vietnamese sentences
     if has_vi_accent or matched_parts:
@@ -410,6 +589,6 @@ def normalize_vi_ocr(text: str) -> str:
                 break
 
     if matched_parts:
-        return " ".join(matched_parts)
+        return f"{' '.join(matched_parts)}{count_suffix}"
 
     return text

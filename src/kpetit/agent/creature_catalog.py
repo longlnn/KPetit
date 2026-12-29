@@ -598,6 +598,11 @@ def lookup_creature(
     if not norm:
         return None
     entry = _CATALOG.get(norm)
+    if entry is None and name:
+        from kpetit.agent.vi_text import normalize_vi_game_name
+        vi_norm = normalize_vi_game_name(name)
+        if vi_norm != name:
+            entry = _CATALOG.get(normalize_creature_lookup_name(vi_norm))
     if entry is None:
         return None
     if allowed_kinds is not None and entry.kind not in allowed_kinds:

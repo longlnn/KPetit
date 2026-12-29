@@ -27,6 +27,7 @@ from kpetit.agent.creature_catalog import lookup_creature
 from kpetit.agent.img_types import Frame
 from kpetit.agent.next.l1 import BasicOps, Command, Observation
 from kpetit.agent.task_control import TaskStopped
+from kpetit.agent.vi_text import normalize_vi_game_name
 from kpetit.agent.zh_text import normalize_zh_ocr, normalize_zh_recipe_name, to_simplified
 
 from .cooking_inventory import DetectionFailed, StaleBudget
@@ -394,10 +395,15 @@ def album_items(image: Frame, tab: str) -> list[AlbumItem]:
 
 def canonical_name(tab: str, text: str) -> str:
     text = text.strip()
-    if tab in CREATURE_TABS and text:
+    if not text:
+        return ""
+    vi_resolved = normalize_vi_game_name(text)
+    if vi_resolved != text:
+        text = vi_resolved
+    if tab in CREATURE_TABS:
         entry = lookup_creature(text)
         return entry.name if entry is not None else to_simplified(text)
-    return normalize_zh_recipe_name(text) if tab in ("dishes", "crop") and text else to_simplified(text)
+    return normalize_zh_recipe_name(text) if tab in ("dishes", "crop") else to_simplified(text)
 
 
 def open_tab_x(picture: Frame) -> int | None:
@@ -512,7 +518,7 @@ class AlbumVision:
 
     def _popup(self, observation: Observation) -> bool:
         def shows(words: Sequence[str], roi: tuple[int, int, int, int]) -> bool:
-            texts = [normalize_zh_ocr(hit.text.replace(" ", ""))
+            texts = [normalize_zh_ocr(hit.text).replace(" ", "")
                      for hit in self._ops.read(observation.frame, roi, min_score=0.0, anchor="auto")]
             return any(word in text for text in texts for word in words)
 
@@ -596,7 +602,7 @@ class AlbumVision:
         reach_x, reach_y = LABEL_REACH
         roi = (max(0, x - reach_x), y - reach_y, 2 * reach_x, 2 * reach_y)
         for hit in self._ops.read(observation.frame, roi, min_score=0.0, anchor="auto"):
-            if hit.box is not None and section.title in normalize_zh_ocr(hit.text.replace(" ", "")):
+            if hit.box is not None and section.title in normalize_zh_ocr(hit.text).replace(" ", ""):
                 left, top, width, height = hit.box
                 return left + width // 2, top + height // 2
         return self._aim(observation, *self._centred(observation, x, y))
@@ -731,4 +737,4 @@ class AlbumVision:
         # L1 stretches what it reads back to natural proportions on wide screens; this picture
         # already is, so it is handed over squeezed.
         hits = self._ops.read(item.name, (0, 0, width, height), zoom=3.0, width_scale=scales[0], min_score=0.0)
-        return canonical_name(tab, "".join(hit.text for hit in hits))
+        return canonical_name(tab, " ".join(hit.text.strip() for hit in hits if hit.text.strip()))
