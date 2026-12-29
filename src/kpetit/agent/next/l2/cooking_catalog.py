@@ -57,11 +57,11 @@ WHEEL_TICKS = 3  # one page by the ordinary wheel; how far a tick goes differs b
 CARD_BELOW_CENTER = 78  # a card reaches this far below its centre
 LIST_BOTTOM_MARGIN = 62  # the list ends this far above the bottom edge
 THUMB_TRACK_TOP = 86  # the thumb's track starts this far below the top edge
-LABEL_ROI = (0, 33, 62, 24)  # x comes from the tab
-COUNT_ROI = (0, 55, 62, 18)
+LABEL_ROI = (0, 30, 128, 30)  # x comes from the tab (widened for Vietnamese tab names)
+COUNT_ROI = (0, 54, 96, 22)
 LEVEL_ROI = (994, 29, 36, 26)  # the number in the Lv badge, top right
-TITLE_ROI = (450, 173, 230, 51)  # the selected dish's name on the centre panel
-TIER_ROI = (510, 252, 130, 28)  # its proficiency there, the word under 熟练度等级
+TITLE_ROI = (430, 168, 290, 62)  # the selected dish's name on the centre panel
+TIER_ROI = (490, 248, 180, 34)  # its proficiency there, the word under 熟练度等级
 TIER_WORDS = {"入门": 1, "掌握": 2, "熟练": 3, "完美": 4}
 THUMB_TOP, THUMB_BOTTOM = 94, 651
 PENDING = "pending"  # 待掌握: known recipe that was never cooked
@@ -241,7 +241,9 @@ class CookingCatalogVision:
         sx, sy = observation.scales
         x, y, w, h = CATALOG_ROI
         roi = (hud_x(x, sx), round(y * sy), round(w * sx), round(h * sy))
-        return any("烹饪能力" in text_key(text) for text in self._read(observation, roi, zoom=1.0))
+        texts = self._read(observation, roi, zoom=1.0)
+        joined = " ".join(t.strip() for t in texts if t.strip())
+        return any("烹饪能力" in text_key(text) for text in (*texts, joined))
 
     def cooking_level(self, observation: Observation) -> int | None:
         sx, sy = observation.scales
@@ -262,7 +264,9 @@ class CookingCatalogVision:
             _, y, w, h = base
             return round(label_x * sx), round(y * sy), round(w * sx), round(h * sy)
 
-        is_open = any(label in text_key(text) for text in self._read(observation, roi(LABEL_ROI)))
+        label_texts = self._read(observation, roi(LABEL_ROI))
+        joined_label = " ".join(t.strip() for t in label_texts if t.strip())
+        is_open = any(label in text_key(text) for text in (*label_texts, joined_label))
         counts = next(filter(None, map(parse_count, self._read(observation, roi(COUNT_ROI)))), None)
         return is_open, counts
 
@@ -302,7 +306,9 @@ class CookingCatalogVision:
         sx, sy = observation.scales
         roi = dish_title_roi(TITLE_ROI, sx, sy)
         for zoom in (1.0, 2.0):
-            for text in self._read(observation, roi, zoom=zoom):
+            texts = self._read(observation, roi, zoom=zoom)
+            joined = " ".join(t.strip() for t in texts if t.strip())
+            for text in (*texts, joined):
                 name = recipe_key(text)
                 if name in names:
                     return name
@@ -314,7 +320,9 @@ class CookingCatalogVision:
         sx, sy = observation.scales
         roi = dish_title_roi(TIER_ROI, sx, sy)
         for zoom in (1.0, 2.0):
-            for text in self._read(observation, roi, zoom=zoom):
+            texts = self._read(observation, roi, zoom=zoom)
+            joined = " ".join(t.strip() for t in texts if t.strip())
+            for text in (*texts, joined):
                 tier = TIER_WORDS.get(text_key(text))
                 if tier is not None:
                     return tier

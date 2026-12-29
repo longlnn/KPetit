@@ -47,7 +47,7 @@ from kpetit.agent.img_types import Frame, MaskBool
 from kpetit.agent.vision import anisotropic_scale
 
 # Normalized 1280x720 ROIs with generous margins around calibrated UI positions.
-SKIP_ROI = (1080, 10, 195, 75)
+SKIP_ROI = (1035, 10, 240, 75)
 RESULT_TITLE_ROI = (20, 12, 330, 80)
 RESULT_TITLE_CC_THRESHOLD = 0.80
 REWARD_TITLE_ROI = (520, 130, 240, 85)
@@ -223,7 +223,7 @@ SKIP_ESC_SQ_THRESHOLD = 0.80
 SKIP_ICON_CC_THRESHOLD = 0.76
 SKIP_ICON_CONTRAST_MIN = 40.0
 SKIP_DX_MIN = 70
-SKIP_DX_MAX = 122
+SKIP_DX_MAX = 165
 SKIP_DY_MAX = 5
 
 REWARD_CONTINUE_CC_THRESHOLD = 0.72

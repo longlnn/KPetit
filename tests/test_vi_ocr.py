@@ -124,6 +124,42 @@ class ViOcrTests(unittest.TestCase):
         self.assertRegex("Xác nhận", start_game["KPetit_StartGame_UpdateButton"]["expected"])
         self.assertRegex("Đăng nhập", start_game["KPetit_StartGame_Login"]["expected"])
 
+    def test_vietnamese_auto_cooking_ocr_and_resource_labels(self):
+        # Resource pack label defaults to Vietnamese
+        vi_i18n = json.loads((ROOT / "resource/i18n/vi_vn.json").read_text(encoding="utf-8"))
+        self.assertIn("Tiếng Việt", vi_i18n["resource.default.label"])
+
+        # Auto-cooking buttons, modes, tabs, tiers, appliances, categories, toasts
+        self.assertEqual(normalize_zh_ocr("Bắt đầu nấu ăn"), "开始烹饪")
+        self.assertEqual(normalize_zh_ocr("Bắt đầu nấu"), "开始烹饪")
+        self.assertEqual(normalize_zh_ocr("Thiếu nguyên liệu"), "食材不足")
+        self.assertEqual(normalize_zh_ocr("Khám phá món ăn"), "探索菜肴")
+        self.assertEqual(normalize_zh_ocr("Chuyển sang nấu tự do"), "切换至自由烹饪")
+        self.assertEqual(normalize_zh_ocr("Thoát nấu tự do"), "退出自由烹饪")
+        self.assertEqual(normalize_zh_ocr("Kỹ năng nấu ăn"), "烹饪能力")
+        self.assertEqual(normalize_zh_ocr("Đơn giản"), "简单")
+        self.assertEqual(normalize_zh_ocr("Đặc trưng"), "招牌")
+        self.assertEqual(normalize_zh_ocr("Món tiệc"), "宴客")
+        self.assertEqual(normalize_zh_ocr("Bí truyền"), "秘制")
+        self.assertEqual(normalize_zh_ocr("Nhập môn"), "入门")
+        self.assertEqual(normalize_zh_ocr("Thành thạo"), "掌握")
+        self.assertEqual(normalize_zh_ocr("Thuần thục"), "熟练")
+        self.assertEqual(normalize_zh_ocr("Hoàn hảo"), "完美")
+        self.assertEqual(normalize_zh_ocr("Tất cả"), "全部")
+        self.assertEqual(normalize_zh_ocr("Trái cây"), "水果类")
+        self.assertEqual(normalize_zh_ocr("Hoa tươi"), "鲜花")
+        self.assertEqual(normalize_zh_ocr("Ngũ cốc"), "谷物")
+        self.assertEqual(normalize_zh_ocr("Rau củ"), "蔬菜类")
+        self.assertEqual(normalize_zh_ocr("Nồi nấu"), "煮锅")
+        self.assertEqual(normalize_zh_ocr("Lò nướng"), "烤箱")
+        self.assertEqual(normalize_zh_ocr("Máy ép"), "榨汁机")
+        self.assertEqual(normalize_zh_ocr("Túi đồ đã đầy"), "背包已满")
+        self.assertEqual(normalize_zh_ocr("Độ thành thạo hôm nay đã đầy"), "今日熟练度已满")
+        self.assertIn("需放入", normalize_zh_ocr("Cần thêm Trái cây"))
+        self.assertIn("菜谱需要", normalize_zh_ocr("Công thức cần Cá Chép"))
+        self.assertEqual(normalize_zh_ocr("Khám phá thành công"), "探索成功")
+        self.assertIn("第一次做出", normalize_zh_ocr("Lần đầu nấu được Bánh Quy Đám Mây"))
+
 
 if __name__ == "__main__":
     unittest.main()

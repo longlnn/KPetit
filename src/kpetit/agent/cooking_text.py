@@ -20,7 +20,7 @@ class CookingText:
         root = app_root()
         try:
             settings = (mxu_config(root) or {}).get("settings")
-            language = settings.get("language", "system") if isinstance(settings, dict) else "system"
+            language = settings.get("language", "vi-VN") if isinstance(settings, dict) else "vi-VN"
             if language == "system":
                 language = locale.getlocale()[0] or ""
             code = str(language).replace("_", "-").lower()

@@ -253,6 +253,6 @@ def dish_title_roi(roi, sx, sy, *, picker=False):
 
 def recipe_key(text: str) -> str:
     """A dish or ingredient name as it is compared: no punctuation, one width and case, and the
-    Chinese variants of OCR and the Traditional client folded together."""
-    cleaned = re.sub(r"[^\w]", "", unicodedata.normalize("NFKC", text)).casefold()
-    return normalize_zh_recipe_name(cleaned)
+    Chinese variants of OCR and the Traditional/Vietnamese client folded together."""
+    normalized = normalize_zh_recipe_name(unicodedata.normalize("NFKC", text))
+    return re.sub(r"[^\w]", "", normalized).casefold()

@@ -50,14 +50,14 @@ TOOL_CENTERS = {"pot": 767, "oven": 856, "juicer": 945}
 TOOL_BADGE_DX, TOOL_BADGE_Y, TOOL_BADGE_HALF = 35, 201, 18
 TOOL_ITEM_Y = 170
 TOOL_TOGGLE = (827, 54)
-APPLIANCE_ROI = (776, 70, 100, 43)  # the selected tool's name under the strip (panel x, y from the bottom)
-SUCCESS_ROI = (28, 26, 190, 65)  # 探索成功, top left
-SUCCESS_TITLE_ROI = (129, 156, 309, 47)
+APPLIANCE_ROI = (746, 72, 160, 46)  # the selected tool's name under the strip (panel x, y from the bottom)
+SUCCESS_ROI = (20, 22, 280, 72)  # 探索成功, top left
+SUCCESS_TITLE_ROI = (110, 150, 380, 60)
 SUCCESS_CONTINUE = (970, 420)
-FIRST_COOK_ROI = (352, 539, 575, 50)  # 第一次做出了<菜>！ (the game also puts 了 after the name)
+FIRST_COOK_ROI = (290, 535, 700, 58)  # 第一次做出了<菜>！ (the game also puts 了 after the name)
 FIRST_COOK_CONTINUE = (640, 610)
 FIRST_COOK_WORD = "第一次做出"
-REJECTION_ROI = (510, 164, 263, 35)  # <食材>无法放入<厨具>中哦
+REJECTION_ROI = (440, 160, 400, 44)  # <食材>无法放入<厨具>中哦
 REJECTION_WORD = "无法放入"
 RARITY_RANK = {"normal": 0, "blue": 1, "purple": 2, "gold": 3}
 TRAY_HALF = 48  # half the square around a tray unit, restored to reference size
@@ -226,8 +226,11 @@ class FreeCookingVision:
         sx, sy = observation.scales
         x, y, w, h = APPLIANCE_ROI
         roi = (panel_x(x, sx), 720 - round(y * sy), round(w * sx), round(h * sy))
-        texts = [recipe_key(hit.text) for hit in self._ops.read(observation.frame, roi)]
-        matches = [tool for tool, label in APPLIANCES.items() if label in texts]
+        hits = self._ops.read(observation.frame, roi)
+        texts = [recipe_key(hit.text) for hit in hits]
+        joined = recipe_key(" ".join(hit.text.strip() for hit in hits if hit.text.strip()))
+        all_texts = (*texts, joined) if joined else tuple(texts)
+        matches = [tool for tool, label in APPLIANCES.items() if any(label in t for t in all_texts)]
         return matches[0] if len(matches) == 1 else None
 
     def tool_menu(self, observation: Observation) -> str | None:
@@ -284,11 +287,15 @@ class FreeCookingVision:
         reward = self._stove.vision.detect_reward(frame)
         if reward is not None:
             return ResultPage("reward", reward.click_point)
-        if button is not None or self._stove.vision.detect_explore_button(frame) is not None:
+        vi_reward = self._stove.vietnamese_reward_point(observation)
+        if vi_reward is not None:
+            return ResultPage("reward", vi_reward)
+        if button is not None or self._stove.explore_point(observation) is not None:
             return None
 
         def read(roi: tuple[int, int, int, int]) -> str:
-            return "".join(recipe_key(hit.text) for hit in self._ops.read(frame, roi, anchor="auto"))
+            hits = self._ops.read(frame, roi, anchor="auto")
+            return recipe_key(" ".join(hit.text.strip() for hit in hits if hit.text.strip()))
 
         if "探索成功" in read(SUCCESS_ROI):
             return ResultPage("success", SUCCESS_CONTINUE, read(SUCCESS_TITLE_ROI))

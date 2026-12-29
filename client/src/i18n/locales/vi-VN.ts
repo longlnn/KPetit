@@ -911,7 +911,7 @@ export default {
     tomorrow: 'Ngày mai',
   },
   common: {
-    gameLanguageRequired: "Game cần tiếng Trung giản thể",
+    gameLanguageRequired: "Hỗ trợ tiếng Việt",
     gameLanguageChineseText: "Nhận diện chữ Trung",
     gameLanguageChineseTextHint: "Tính năng đọc chữ Trung trong game. Chưa kiểm thử với các ngôn ngữ khác.",
     albumGameLanguageInstructions: "Mở trang chính Bộ Sưu Tập trong game và giữ nhóm mặc định.",
@@ -2861,7 +2861,7 @@ export default {
         planet: 'Hành tinh chưa biết',
         hidden: 'Món chưa biết',
         preferences: 'Cài đặt thông báo',
-        hint: 'Nhắc mỗi giờ. Tự kiểm tra chỉ hỗ trợ trò chơi bằng tiếng Trung giản thể hoặc phồn thể. Không tính phí giao nhanh.',
+        hint: 'Nhắc mỗi giờ. Tự kiểm tra hỗ trợ giao diện trò chơi tiếng Việt và tiếng Trung. Không tính phí giao nhanh.',
       },
       AssistEncyclopedia: {
         label: 'Tự nhận Bộ Sưu Tập',
@@ -3255,7 +3255,7 @@ export default {
       sizeLimit: 'Bố cục hiện tại là {{rows}}×{{cols}}. Tính năng xếp hoa tự động hỗ trợ tối đa {{limit}}×{{limit}}. Hãy điều chỉnh để số hàng và số cột đều không vượt quá {{limit}}.',
       trimmed: 'Đã bỏ các hàng và cột trống ở mép ngoài của bố cục {{originalRows}}×{{originalCols}}. Trợ lý sẽ căn giữa bố cục {{rows}}×{{cols}}. Vẫn cần chừa 1 ô cỏ trống ở mỗi phía.',
       autoLocate: 'Tìm một khoảng đất trống {{rows}}×{{cols}} không có vật cản và đưa vào giữa màn hình. Sau khi bắt đầu, hãy chuyển sang cửa sổ trò chơi và thả chuột. Trợ lý sẽ chuyển sang tầng 10, dùng con lăn chuột để thu nhỏ hết mức, sau đó giữ nút chuột phải và kéo xuống để nhìn thẳng từ trên cao. Trước khi xếp, trợ lý chỉ kiểm tra bốn góc. Trợ lý đặt hoa ở ô có viền xanh, bỏ qua ô có viền đỏ và tiếp tục xếp. Nếu không nhận diện được viền, trợ lý sẽ dừng. Hoa đã đặt vẫn ở nguyên vị trí.',
-      desktop: 'Cần dùng ứng dụng Windows và đặt giao diện trò chơi thành tiếng Trung giản thể.',
+      desktop: 'Cần dùng ứng dụng Windows để chạy tác vụ tự động trong trò chơi.',
       starting: 'Đang kết nối. Hãy chuyển sang cửa sổ trò chơi.',
       stop: 'Dừng',
       start: 'Bắt đầu xếp',

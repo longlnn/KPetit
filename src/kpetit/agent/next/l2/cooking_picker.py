@@ -54,7 +54,7 @@ from .cooking_inventory import (
 from .cooking_resources import IngredientPictures
 from .cooking_stove import VK_ESCAPE
 
-TITLE_ROI = (100, 26, 260, 40)  # 需放入<类>, top left
+TITLE_ROI = (90, 22, 340, 46)  # 需放入<类>, top left (widened for Vietnamese)
 # A slot that takes one ingredient opens a list titled 当前菜谱需要<名> instead (realtest 2026-12-20).
 TITLE_WORDS = ("需放入", "菜谱需要")
 BACK_HUD = (1222, 40)  # the arrow at the top right
@@ -337,8 +337,11 @@ class IngredientPicker:
         sx, sy = observation.scales
         x, y, w, h = TITLE_ROI
         roi = (round(x * sx), round(y * sy), round(w * sx), round(h * sy))
-        return any(word in text_key(hit.text) for hit in self._ops.read(observation.frame, roi, min_score=0.5)
-                   for word in TITLE_WORDS)
+        hits = self._ops.read(observation.frame, roi, min_score=0.5)
+        texts = [text_key(hit.text) for hit in hits]
+        if len(hits) > 1:
+            texts.append(text_key(" ".join(hit.text.strip() for hit in hits if hit.text.strip())))
+        return any(word in text for text in texts for word in TITLE_WORDS)
 
     def _templates(self, name: str, scales: tuple[float, float], badged: bool = False) -> list[_Template]:
         sx, sy = scales
@@ -542,6 +545,10 @@ class IngredientPicker:
         hits = self._ops.read(observation.frame, (x, y, right - x, bottom - y), zoom=2.0,
                               width_scale=sy / sx, min_score=CARD_NAME_MIN)
         labels = {text_key(hit.text).translate(MISREAD): hit.score for hit in hits}
+        if len(hits) > 1:
+            joined = text_key(" ".join(hit.text.strip() for hit in hits if hit.text.strip())).translate(MISREAD)
+            if joined:
+                labels.setdefault(joined, min(hit.score for hit in hits))
         if text_key(name).translate(MISREAD) not in labels:
             actual = next((candidate for candidate in candidates
                            if labels.get(text_key(candidate).translate(MISREAD), 0.0) >= CARD_OTHER_MIN), None)

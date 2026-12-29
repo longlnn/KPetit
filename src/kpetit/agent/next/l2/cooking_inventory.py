@@ -56,10 +56,10 @@ CLIP_BOTTOM = TRACK_BOTTOM - 16  # a ring reaching below this line is cut by the
 STRIP_TOP, STRIP_BOTTOM, STRIP_FIRST, STRIP_STEP = 133, 596, 180, 65
 STRIP_REACH = 10  # how far past the strip's edges a selected box may reach
 STRIP_ARROW_MARGIN, STRIP_EDGE_MARGIN = 20, 12  # a category this near an arrow, or the strip's plain edge, is out of view
-CATEGORY_ROI = (99, 111, 145, 29)
-MODE_ROI = (65, 654, 153, 44)  # bottom-left button text, HUD anchored
-CATALOG_ROI = (1038, 12, 115, 35)  # 烹饪能力, top right, HUD anchored
-EXPLORE_ROI = (128, 14, 96, 28)  # 探索菜肴 over the dish name on the 探索菜肴 page, top left
+CATEGORY_ROI = (92, 108, 220, 34)
+MODE_ROI = (55, 650, 230, 50)  # bottom-left button text, HUD anchored
+CATALOG_ROI = (1025, 10, 185, 42)  # 烹饪能力, top right, HUD anchored
+EXPLORE_ROI = (110, 12, 220, 34)  # 探索菜肴 over the dish name on the 探索菜肴 page, top left
 EXPLORE_BACK = (1220, 39)  # the back arrow of the 探索菜肴 page, top right (x HUD anchored)
 TOGGLE_POINT = (36, 34)  # x, distance from the bottom edge
 ALL_CATEGORY = "全部"
@@ -714,7 +714,13 @@ class CookingInventoryVision:
             roi = (hud_x(x, sx), round(y * sy), round(w * sx), round(h * sy))
         elif hud == "top_left":
             roi = (round(x * sx), round(y * sy), round(w * sx), round(h * sy))
-        return [text_key(hit.text) for hit in self._ops.read(observation.frame, roi)]
+        hits = self._ops.read(observation.frame, roi)
+        texts = [text_key(hit.text) for hit in hits]
+        if len(hits) > 1:
+            joined = text_key(" ".join(hit.text.strip() for hit in hits if hit.text.strip()))
+            if joined and joined not in texts:
+                texts.append(joined)
+        return texts
 
     def mode(self, observation: Observation) -> str | None:
         """``"free"`` in free cooking, ``"catalog"`` on the recipe list, ``"explore"`` on the
@@ -732,7 +738,8 @@ class CookingInventoryVision:
     def category(self, observation: Observation) -> str:
         hits = self._ops.read(observation.panel(), self.layout.category_roi, zoom=2.0,
                               width_scale=observation.scales[0])
-        return next((text_key(hit.text) for hit in hits), "")
+        joined = " ".join(hit.text.strip() for hit in hits if hit.text.strip())
+        return text_key(joined) if joined else ""
 
     def thumb(self, observation: Observation) -> tuple[int, int] | None:
         return inventory_thumb(observation.panel(), self.layout)
@@ -851,6 +858,9 @@ class CookingInventoryVision:
         sx, sy = observation.scales
         hits = self._ops.read(observation.frame, (left, top, right - left, bottom - top), zoom=2.0,
                               width_scale=sy / sx, min_score=0.3)
+        joined = " ".join(hit.text.strip() for hit in hits if hit.text.strip())
+        if joined:
+            return text_key(joined)
         return next((key for hit in hits if (key := text_key(hit.text))), "")
 
     # ── commands and closed-loop actions ───────────────────────────────

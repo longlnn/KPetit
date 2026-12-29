@@ -150,8 +150,9 @@ class Observation:
 
 
 def text_key(text: str) -> str:
-    """Strip punctuation and spacing so short labels compare reliably."""
-    return normalize_zh_ocr(re.sub(r"[^\w]", "", unicodedata.normalize("NFKC", text)).casefold())
+    """Normalize localized OCR and strip punctuation/spacing so short labels compare reliably."""
+    normalized = normalize_zh_ocr(unicodedata.normalize("NFKC", text))
+    return re.sub(r"[^\w]", "", normalized).casefold()
 
 
 class BasicOps(Protocol):

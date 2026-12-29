@@ -20,6 +20,14 @@ from typing import Literal
 import unicodedata
 
 from kpetit.agent.cooking_vision import (
+    COOK_START_BRIGHT_MIN_VAL,
+    COOK_START_BTN_ROI,
+    COOK_START_DIMMED_MIN_SAT,
+    COOK_START_DIMMED_MIN_VAL,
+    COOK_START_YELLOW_MIN_RATIO,
+    COOK_START_YELLOW_MIN_SAT,
+    HQ_CANCEL_ROI,
+    HQ_TITLE_ROI,
     SAFE_CONTINUE_CLICK,
     CookingSkipController,
     CookingStepDecision,
@@ -48,6 +56,13 @@ BACKPACK_PHRASES = (
 # ``今日熟练度已满`` above a still-active 开始烹饪, 探索菜肴 for a dish not learned yet,
 # 食材不足 for one whose ingredients are gone.
 DAILY_FULL_MARKERS = ("今日熟练度已满", "今日提升熟练度已达上限", "今日熟練度已滿", "今日提升熟練度已達上限")
+# Widened ROIs for Vietnamese reward screen OCR fallback (only scanned when golden title ink is present).
+VI_REWARD_TITLE_ROI = (420, 120, 440, 95)
+VI_REWARD_CONTINUE_ROI = (420, 610, 440, 90)
+VI_REWARD_TITLE_WORDS = ("获得物品", "恭喜获得")
+VI_REWARD_CONTINUE_WORDS = ("点击屏幕继续", "点击继续", "点击空白处继续", "点击任意位置继续")
+VI_HQ_CANCEL_WORDS = ("取消",)
+VI_HQ_TITLE_WORDS = ("提示", "高品质", "确认")
 STATUS_ABOVE_BUTTON = 70  # px of the action area above the button box that the status line can use
 SKIP_COOLDOWN = 0.18
 SKIP_COOLDOWN_SCREENSHOT = 0.60  # the skip icon lingers while the result opens
@@ -172,16 +187,108 @@ class CookingStoveVision:
     def _use(self, observation: Observation) -> None:
         self._scales = observation.scales
 
+    def _safe_read_text(
+        self,
+        frame: np.ndarray,
+        roi: tuple[int, int, int, int],
+        *,
+        zoom: float = 1.0,
+        anchor: str = "world",
+    ) -> str:
+        """Read normalized text from ``roi`` when ``self._ops`` supports OCR; empty otherwise."""
+        read_fn = getattr(self._ops, "read", None)
+        if not callable(read_fn):
+            return ""
+        hits = read_fn(frame, roi, zoom=zoom, min_score=0.0, anchor=anchor)
+        parts = [hit.text.strip() for hit in hits if getattr(hit, "text", "").strip()]
+        return text_key(" ".join(parts)) if parts else ""
+
+    def _ocr_cook_button(self, observation: Observation) -> CookStartButton | None:
+        """Vietnamese/localized OCR + HSV pill fallback when CN/EN templates do not match."""
+        frame = observation.frame
+        hud_roi_fn = getattr(self.vision, "hud_roi", None)
+        if not isinstance(frame, np.ndarray) or frame.ndim != 3 or not callable(hud_roi_fn):
+            return None
+        rx, ry, rw, rh = hud_roi_fn(COOK_START_BTN_ROI, vertical_anchors=(720,))
+        rx = max(0, rx - 20)
+        rw = min(frame.shape[1] - rx, rw + 20)
+        if frame.shape[0] < ry + rh or rw < 40 or rh < 24:
+            return None
+        crop_bgr = frame[ry:ry + rh, rx:rx + rw]
+        # Skip OCR on flat/blank regions (fast reject for tests and non-cooking frames).
+        if float(cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2GRAY).std()) < 12.0:
+            return None
+        label = self._safe_read_text(frame, (rx, ry, rw, rh))
+        if not label:
+            return None
+        if "食材不足" in label:
+            return CookStartButton(
+                click_point=(rx + rw // 2, ry + rh // 2),
+                box=(rx, ry, rw, rh),
+                score=0.92,
+                yellow_ratio=0.0,
+                enabled=False,
+                kind="insufficient",
+            )
+        if "探索菜肴" in label or ("开始烹饪" not in label and "烹饪" not in label):
+            return None
+        # Measure active/dimmed yellow pill fill on the inner pill band (excluding outer margins).
+        mx, my = max(4, rw // 10), max(4, rh // 6)
+        pill = crop_bgr[my:rh - my, mx:rw - mx]
+        hsv = cv2.cvtColor(pill, cv2.COLOR_BGR2HSV)
+        hue_ok = (hsv[:, :, 0] >= 15) & (hsv[:, :, 0] <= 34)
+        yellow = hue_ok & (hsv[:, :, 1] >= COOK_START_YELLOW_MIN_SAT) & (hsv[:, :, 2] >= COOK_START_BRIGHT_MIN_VAL)
+        dimmed_yellow = (
+            hue_ok
+            & (hsv[:, :, 1] >= COOK_START_DIMMED_MIN_SAT)
+            & (hsv[:, :, 2] >= COOK_START_DIMMED_MIN_VAL)
+            & (hsv[:, :, 2] < COOK_START_BRIGHT_MIN_VAL)
+        )
+        yellow_ratio = float(yellow.mean())
+        dimmed_yellow_ratio = float(dimmed_yellow.mean())
+        if (yellow_ratio + dimmed_yellow_ratio) < 0.20:
+            return None
+        return CookStartButton(
+            click_point=(rx + rw // 2, ry + rh // 2),
+            box=(rx, ry, rw, rh),
+            score=0.92,
+            yellow_ratio=yellow_ratio,
+            enabled=yellow_ratio >= COOK_START_YELLOW_MIN_RATIO * 0.8,
+            kind="start",
+            dimmed_yellow_ratio=dimmed_yellow_ratio,
+        )
+
     def button(self, observation: Observation) -> CookStartButton | None:
         """``开始烹饪`` (or its 食材不足 fork); None away from the cooking screen."""
         self._use(observation)
-        return self.vision.detect_cook_button(observation.frame)
+        hit = self.vision.detect_cook_button(observation.frame)
+        if hit is not None:
+            return hit
+        return self._ocr_cook_button(observation)
 
     def warning(self, observation: Observation, *, structural: bool = False) -> HighQualityWarningHit | None:
         """The ``本次烹饪会使用高品质的食材`` modal. ``structural`` also accepts the dialog's frame
         alone, for the moments after a click when its text is still fading."""
         self._use(observation)
-        return self.vision.detect_high_quality_warning(observation.frame, allow_structural_fallback=structural)
+        hit = self.vision.detect_high_quality_warning(observation.frame, allow_structural_fallback=structural)
+        if hit is not None or structural:
+            return hit
+        frame = observation.frame
+        if not isinstance(frame, np.ndarray) or frame.ndim != 3 or frame.shape[0] < 720 or frame.shape[1] < 1280:
+            return None
+        # Vietnamese modal fallback: require the exact language-independent modal geometry FIRST,
+        # then confirm via OCR on the cancel button or modal title before returning the hit.
+        match_scale_fn = getattr(self.vision, "_match_hq_modal_scale", None)
+        panel_roi_fn = getattr(self.vision, "panel_roi", None)
+        if not callable(match_scale_fn) or not callable(panel_roi_fn) or match_scale_fn(frame) is None:
+            return None
+        cancel_roi = panel_roi_fn(HQ_CANCEL_ROI, vertical_anchors=(360,))
+        title_roi = panel_roi_fn(HQ_TITLE_ROI, vertical_anchors=(360,))
+        cancel_text = self._safe_read_text(frame, cancel_roi)
+        title_text = self._safe_read_text(frame, title_roi)
+        if any(w in cancel_text for w in VI_HQ_CANCEL_WORDS) or any(w in title_text for w in VI_HQ_TITLE_WORDS):
+            return self.vision.detect_high_quality_warning(frame, allow_structural_fallback=True)
+        return None
 
     def slots(self, observation: Observation, tier: str) -> SlotSafetyReport:
         self._use(observation)
@@ -189,8 +296,10 @@ class CookingStoveVision:
 
     def backpack_full(self, observation: Observation) -> bool:
         hits = self._ops.read(observation.frame, BACKPACK_TOAST_ROI, min_score=0.0, anchor="auto")
-        text = "".join("".join(hit.text for hit in hits).split()).casefold()
-        return any(phrase in text for phrase in BACKPACK_PHRASES)
+        joined = " ".join(hit.text.strip() for hit in hits if hit.text.strip())
+        raw = "".join(joined.split()).casefold()
+        norm = text_key(joined)
+        return any(phrase in raw or phrase in norm for phrase in BACKPACK_PHRASES)
 
     def dish_status(self, observation: Observation, button: CookStartButton) -> DishStatus:
         """The game's verdict on the selected dish, read around its action button."""
@@ -198,8 +307,8 @@ class CookingStoveVision:
             return "no_ingredients"
         x, y, w, h = button.box
         top = max(0, y - round(STATUS_ABOVE_BUTTON * observation.scales[1]))
-        text = text_key("".join(hit.text for hit in self._ops.read(
-            observation.frame, (max(0, x - 40), top, w + 80, y + h - top), min_score=0.0)))
+        text = text_key(" ".join(hit.text.strip() for hit in self._ops.read(
+            observation.frame, (max(0, x - 40), top, w + 80, y + h - top), min_score=0.0) if hit.text.strip()))
         if any(text_key(marker) in text for marker in DAILY_FULL_MARKERS):
             return "daily_full"
         return "cookable" if button.enabled else "unknown"
@@ -309,16 +418,69 @@ class CookingStoveVision:
         bright = ((disc_hsv[..., 2] >= 210) & (disc_hsv[..., 1] <= 70)).mean()
         return bool(fill >= BAR_FILL_MIN or bright >= BAR_BUTTON_MIN)
 
+    def _ocr_explore_point(self, observation: Observation) -> tuple[int, int] | None:
+        """Vietnamese/localized OCR + teal pill pre-filter for the ``探索菜肴`` button."""
+        frame = observation.frame
+        hud_roi_fn = getattr(self.vision, "hud_roi", None)
+        if not isinstance(frame, np.ndarray) or frame.ndim != 3 or not callable(hud_roi_fn):
+            return None
+        rx, ry, rw, rh = hud_roi_fn(COOK_START_BTN_ROI, vertical_anchors=(720,))
+        rx = max(0, rx - 20)
+        rw = min(frame.shape[1] - rx, rw + 20)
+        if frame.shape[0] < ry + rh or rw < 40 or rh < 24:
+            return None
+        crop_bgr = frame[ry:ry + rh, rx:rx + rw]
+        hsv = cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2HSV)
+        teal = (
+            (hsv[:, :, 0] >= 75) & (hsv[:, :, 0] <= 110)
+            & (hsv[:, :, 1] >= 70) & (hsv[:, :, 2] >= 100)
+        )
+        if float(teal.mean()) < 0.12:
+            return None
+        label = self._safe_read_text(frame, (rx, ry, rw, rh))
+        if "探索菜肴" in label:
+            return (rx + rw // 2, ry + rh // 2)
+        return None
+
     def unlearned(self, observation: Observation) -> bool:
         """探索菜肴 instead of 开始烹饪: the selected dish has not been learned yet."""
-        self._use(observation)
-        return self.vision.detect_explore_button(observation.frame) is not None
+        return self.explore_point(observation) is not None
 
     def explore_point(self, observation: Observation) -> tuple[int, int] | None:
         """Where to click 探索菜肴 for the selected dish (frame px), or None when it is not shown."""
         self._use(observation)
         hit = self.vision.detect_explore_button(observation.frame)
-        return None if hit is None else (int(hit.click_point[0]), int(hit.click_point[1]))
+        if hit is not None:
+            return (int(hit.click_point[0]), int(hit.click_point[1]))
+        return self._ocr_explore_point(observation)
+
+    def vietnamese_reward_point(self, observation: Observation) -> tuple[int, int] | None:
+        """Detect a Vietnamese/localized ``获得物品`` + continue reward screen via gold-ink pre-filter + OCR."""
+        frame = observation.frame
+        panel_roi_fn = getattr(self.vision, "panel_roi", None)
+        gold_ink_fn = getattr(self.vision, "_has_gold_title_ink", None)
+        if (
+            not isinstance(frame, np.ndarray)
+            or frame.ndim != 3
+            or frame.shape[0] < 720
+            or frame.shape[1] < 1280
+            or not callable(panel_roi_fn)
+            or not callable(gold_ink_fn)
+        ):
+            return None
+        self._use(observation)
+        tx, ty, tw, th = panel_roi_fn(VI_REWARD_TITLE_ROI, vertical_anchors=(0, 360))
+        title_crop = frame[ty:ty + th, tx:tx + tw]
+        if not gold_ink_fn(title_crop):
+            return None
+        title_text = self._safe_read_text(frame, (tx, ty, tw, th))
+        if not any(word in title_text for word in VI_REWARD_TITLE_WORDS):
+            return None
+        cx, cy, cw, ch = panel_roi_fn(VI_REWARD_CONTINUE_ROI, vertical_anchors=(360, 720))
+        cont_text = self._safe_read_text(frame, (cx, cy, cw, ch))
+        if any(word in cont_text for word in VI_REWARD_CONTINUE_WORDS):
+            return (cx + cw // 2, cy + ch // 2)
+        return None
 
     def result_title(self, observation: Observation) -> Literal["miracle_feast", "perfect"] | None:
         self._use(observation)
@@ -337,8 +499,17 @@ class CookingStoveVision:
 
     def skip_step(self, skipper: CookingSkipController, observation: Observation, now: float) -> CookingStepDecision:
         self._use(observation)
-        return skipper.step(observation.frame, now, tab_visible=False, foreground=True,
-                            allow_standalone_reward=True, check_menu_guards=False)
+        decision = skipper.step(observation.frame, now, tab_visible=False, foreground=True,
+                                allow_standalone_reward=True, check_menu_guards=False)
+        if decision.kind in ("idle", "stage2") and self.vietnamese_reward_point(observation) is not None:
+            return CookingStepDecision(
+                "esc",
+                "reward",
+                cooldown=skipper.reward_cooldown,
+                primary_score=0.95,
+                secondary_score=0.95,
+            )
+        return decision
 
     def current(self, observation: Observation) -> bool:
         """Nothing recorded since ``observation`` was taken: no input from any component and no
