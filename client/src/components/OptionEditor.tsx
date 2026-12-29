@@ -578,7 +578,7 @@ export function OptionEditor({
   labelOverride,
 }: OptionEditorProps) {
   const minimumId = useId();
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const {
     projectInterface,
     setTaskOptionValue,
@@ -1092,7 +1092,7 @@ export function OptionEditor({
     : optionKey === 'CoastalFishing_CastStrategy' ? 'coastal'
     : optionKey === 'InlandLakeFishing_CastStrategy' ? 'pond' : null;
   const SelectComponent = useComboBox ? OptionSelectComboBox : OptionSelectDropdown;
-  const annotateRoute = i18n.language !== 'zh-CN' && optionKey === 'TreeChopping_Route';
+  const annotateRoute = false;
   // 选中项自带的说明（cases[].description）显示在下拉框下面；标了 caution 的是风险提醒，用红字
   const selectedCaseNote = selectedCase?.description
     ? isMxuOption

@@ -8,7 +8,7 @@
   "KPetit_StartGame_Enter": {
     "recognition": "OCR",
     "roi": [150, 360, 980, 340],
-    "expected": "点击.*进入游戏|点击.*开始游戏|點擊.*進入遊戲|點擊.*開始遊戲|[Tt]ap.*[Ee]nter|[Cc]lick.*[Ee]nter",
+    "expected": "点击.*进入游戏|点击.*开始游戏|點擊.*進入遊戲|點擊.*開始遊戲|[Tt]ap.*[Ee]nter|[Cc]lick.*[Ee]nter|[Nn]hấn.*[Vv]ào|[Cc]hạm.*[Vv]ào|[Bb]ắt\\s*đầu.*[Tt]rò\\s*chơi|[Bb]ắt\\s*đầu.*[Gg]ame",
     "action": "Click",
     "post_delay": 1000
   },
@@ -21,19 +21,19 @@
   "KPetit_StartGame_Loading": {
     "recognition": "OCR",
     "roi": [300, 560, 680, 130],
-    "expected": "正在[进進]入|加载中|加載中|載入中",
+    "expected": "正在[进進]入|加载中|加載中|載入中|[Đđ]ang\\s*tải|[Đđ]ang\\s*vào",
     "action": "DoNothing"
   },
   "KPetit_StartGame_UpdateTitle": {
     "recognition": "OCR",
     "roi": [480, 230, 320, 60],
-    "expected": "发现新版本|發現新版本",
+    "expected": "发现新版本|發現新版本|[Pp]hiên\\s*bản\\s*mới",
     "action": "DoNothing"
   },
   "KPetit_StartGame_UpdateBody": {
     "recognition": "OCR",
     "roi": [490, 305, 310, 110],
-    "expected": "资源文件.*更新|資源文件.*更新|資源檔案.*更新|是否更新资源|是否更新資源",
+    "expected": "资源文件.*更新|資源文件.*更新|資源檔案.*更新|是否更新资源|是否更新資源|[Cc]ập\\s*nhật.*tài\\s*nguyên",
     "action": "DoNothing"
   },
   "KPetit_StartGame_UpdateDialog": {
@@ -44,7 +44,7 @@
   "KPetit_StartGame_UpdateButton": {
     "recognition": "OCR",
     "roi": [645, 430, 195, 65],
-    "expected": "^确认$|^確認$",
+    "expected": "^确认$|^確認$|^[Xx]ác\\s*nhận$",
     "action": "DoNothing"
   },
   "KPetit_StartGame_UpdateConfirm": {
@@ -65,13 +65,13 @@
   "KPetit_StartGame_RestartText": {
     "recognition": "OCR",
     "roi": [485, 330, 320, 55],
-    "expected": "更新完成.*请重启|更新完成.*請重啟",
+    "expected": "更新完成.*请重启|更新完成.*請重啟|[Cc]ập\\s*nhật\\s*hoàn\\s*tất.*khởi\\s*động\\s*lại",
     "action": "DoNothing"
   },
   "KPetit_StartGame_RestartButton": {
     "recognition": "OCR",
     "roi": [545, 430, 190, 65],
-    "expected": "^确认$|^確認$",
+    "expected": "^确认$|^確認$|^[Xx]ác\\s*nhận$",
     "action": "DoNothing"
   },
   "KPetit_StartGame_RestartConfirm": {
@@ -83,7 +83,7 @@
   "KPetit_StartGame_Login": {
     "recognition": "OCR",
     "roi": [320, 340, 640, 360],
-    "expected": "^登录$|^登錄$|^登入$",
+    "expected": "^登录$|^登錄$|^登入$|^[Đđ]ăng\\s*nhập$",
     "action": "Click",
     "post_delay": 1000
   }

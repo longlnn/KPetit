@@ -108,9 +108,10 @@ export const resources = Object.fromEntries(
   getSupportedLanguages().map((language) => [language, { translation: SUPPORTED_LANGUAGES[language].translation }]),
 ) as Record<SupportedLanguage, { translation: (typeof SUPPORTED_LANGUAGES)[SupportedLanguage]['translation'] }>;
 
-// 获取系统语言或存储的语言偏好
+// 默认使用越南语（若用户已主动保存偏好，则尊重已保存偏好）
 const getInitialLanguage = (): SupportedLanguage => {
-  return uiLanguage(getStoredLanguagePreference());
+  const stored = getStoredLanguagePreference();
+  return stored ? uiLanguage(stored) : 'vi-VN';
 };
 
 // Also covers language changes sent directly to the overlay windows.

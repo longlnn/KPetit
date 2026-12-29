@@ -344,7 +344,7 @@ export function prepareConfigImport(
   const localLayout = isWebUI ? loadWebUILayout() : null;
   const effectiveTheme = localAppearance?.theme ?? config.settings.theme;
   const effectiveAccentColor = localAppearance?.accentColor ?? configAccentColor;
-  const effectiveLanguage = localAppearance?.language ?? config.settings.language;
+  const effectiveLanguage = localAppearance?.language ?? config.settings.language ?? 'vi-VN';
   const effectiveBgImage = localAppearance
     ? localAppearance.backgroundImage
     : config.settings.backgroundImage;

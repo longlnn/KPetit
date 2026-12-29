@@ -499,11 +499,10 @@ describe('crop workbench navigation', () => {
     const trigger = buttons().find(entry => entry.getAttribute('data-testid') === 'album-sync-trigger')!;
     const badges = () => dom.document.body.elements('span')
       .filter(entry => entry.getAttribute('data-game-language') === 'required');
-    expect(badges()).toHaveLength(1);
-    expect(trigger.contains(badges()[0])).toBe(false);
+    expect(badges()).toHaveLength(0);
     await click(trigger);
     expect(syncDialog()).toBeDefined();
-    expect(badges().some(entry => syncDialog()!.contains(entry))).toBe(true);
+    expect(badges()).toHaveLength(0);
     expect(buttons().find(entry => entry.getAttribute('data-testid') === 'album-sync-start')!
       .getAttribute('disabled')).toBeNull();
     await render(page(false));

@@ -681,7 +681,7 @@ export const defaultConfig: MxuConfig = {
   settings: {
     theme: 'system',
     accentColor: defaultAccentColor,
-    language: 'system',
+    language: 'vi-VN',
     confirmBeforeDelete: false,
     multiAccountStats: true,
     interfaceMotionEnabled: true,

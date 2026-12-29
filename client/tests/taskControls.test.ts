@@ -200,7 +200,7 @@ it.each([true, false])('uses the task ID for language labels in the queue (deskt
     });
     const html = renderToStaticMarkup(createElement(TaskItem, { task, instanceId: 'flow', desktopMode }));
     expect(html).toContain('Renamed task');
-    expect(html.includes('data-game-language="chinese-text"'), taskName).toBe(chineseRecognitionTasks.includes(taskName));
+    expect(html).not.toContain('data-game-language="chinese-text"');
     expect(html).not.toContain('data-game-language="required"');
   }
 });
@@ -216,9 +216,8 @@ it.each(['en-US', 'zh-CN'])('shows the map-selection language requirement in %s 
       globalOptionValues: { TreeChopping_Route: { type: 'select', caseName: name } },
     });
     const html = renderToStaticMarkup(createElement(OptionEditor, { optionKey: 'TreeChopping_Route', globalScope: true }));
-    const expected = language !== 'zh-CN' && name === 'orchard_select';
-    expect(html.includes('data-game-language="required"'), name).toBe(expected);
-    expect(html.includes(` · ${i18n.t('common.gameLanguageRequired')}`), name).toBe(expected);
+    expect(html.includes('data-game-language="required"'), name).toBe(false);
+    expect(html.includes(` · ${i18n.t('common.gameLanguageRequired')}`), name).toBe(false);
   }
 });
 
@@ -241,7 +240,7 @@ it.each([
   const html = renderToStaticMarkup(createElement(AddTaskPanel, { desktopMode }));
   expect(html).toContain('Claim rewards');
   expect(html).toContain('Start game');
-  expect(html.match(/data-game-language="chinese-text"/g) ?? []).toHaveLength(language === 'zh-CN' ? 0 : 1);
+  expect(html.match(/data-game-language="chinese-text"/g) ?? []).toHaveLength(0);
   expect(html).not.toContain('data-game-language="required"');
 });
 
@@ -251,11 +250,6 @@ it.each(['en-US', 'zh-CN'])('links the flower placement notice when shown in %s'
     rows: 1, cols: 1, cells: [null], obstacles: [false], computing: false, reserve: 0,
   }));
   const id = html.match(/id="([^"]+)" data-game-language="required"/)?.[1];
-  if (language === 'zh-CN') {
-    expect(id).toBeUndefined();
-    expect(html).not.toContain('aria-describedby');
-  } else {
-    expect(id).toBeTruthy();
-    expect(html).toContain('aria-describedby="' + id + '"');
-  }
+  expect(id).toBeUndefined();
+  expect(html).not.toContain('aria-describedby');
 });

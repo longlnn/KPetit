@@ -64,7 +64,15 @@
       "备忘录",
       "備忘錄",
       "相机",
-      "相機"
+      "相機",
+      "Điện thoại",
+      "Túi đồ",
+      "Bản đồ",
+      "Dấu Chân",
+      "Trung tâm sự kiện",
+      "Đơn Hàng Sao",
+      "Ghi chú",
+      "Máy ảnh"
     ],
     "roi": [
       0,
@@ -89,7 +97,12 @@
       "获得物品",
       "獲得物品",
       "领取奖励",
-      "領取獎勵"
+      "領取獎勵",
+      "Nhấn vào chỗ bất kỳ để tiếp tục",
+      "Chạm vào chỗ bất kỳ để tiếp tục",
+      "Nhấn để tiếp tục",
+      "Nhận được vật phẩm",
+      "Nhận thưởng"
     ],
     "roi": [
       180,

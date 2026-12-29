@@ -161,12 +161,12 @@ function PlacementHelp({ instructions }: { instructions: string }) {
 }
 
 export function FlowerPlacementPanel({ rows, cols, cells, obstacles, computing, reserve, disabled = false }: Layout) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { active, message } = usePlacement();
   const available = isTauri() && isWindowsOS();
   const label = t('flowerWorkbench.placement.title');
   const gameLanguageId = useId();
-  const languageDescription = i18n.language === 'zh-CN' ? undefined : gameLanguageId;
+  const languageDescription = undefined;
   const warningId = useId();
   const oversized = exceedsPlacementLimit(rows, cols);
   const instructions = oversized

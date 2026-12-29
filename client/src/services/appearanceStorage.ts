@@ -30,8 +30,8 @@ export interface WebUIAppearance {
 
 const defaultAppearance: WebUIAppearance = {
   theme: 'system',
-  accentColor: 'quece',
-  language: 'system',
+  accentColor: 'petit',
+  language: 'vi-VN',
   backgroundOpacity: 50,
   winterSnowEnabled: true,
   backgroundBlur: DEFAULT_BACKGROUND_BLUR,

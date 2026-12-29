@@ -31,7 +31,7 @@
 
 macOS ARM64 运行包使用 [python-build-standalone](https://github.com/astral-sh/python-build-standalone/releases/tag/20250409) 分发的 CPython 3.12.10、headless OpenCV 4.10.0.84 和 PyObjC 11.0，其他视觉依赖与 Windows 保持同版本；锁文件见 `build/runtime.macos.lock.json`。Python 与各 wheel 附带的许可证随包保留。为避免与 MaaFramework 的 Objective-C 类冲突，macOS 构建将 headless OpenCV 中的 `CaptureDelegate` 等长改名为 `MPCaptureHelper`，修改和校验值记录于运行包的 `runtime-manifest.json`；该改名实现见 `scripts/release_macos.py`。
 
-`resource/model/ocr/` 中的模型和字典来自 [MaaCommonAssets 的 PP-OCRv6 small 模型](https://github.com/MaaXYZ/MaaCommonAssets/tree/dabcd4681ac990dc4361de26416d986abd80e4aa/OCR/ppocr_v6/small)。`det.onnx` 与 `rec.onnx` 基于该上游版本经 `scripts/optimize_onnx_models.py` 转换为 FP16-B 权重存储（图内 `Cast` 转 FP32 计算，输入输出保持 FP32），字典仅转换为 Windows 换行符。MaaCommonAssets 采用 MIT 许可，模型源自 [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR)（Apache-2.0）；许可证分别见 `licenses/MaaCommonAssets-MIT.txt` 和 `licenses/PaddleOCR-Apache-2.0.txt`，来源、版本和校验值见 `build/resource-models.lock.json`。
+`resource/model/ocr/det.onnx` 来自 [MaaCommonAssets 的 PP-OCRv6 small 模型](https://github.com/MaaXYZ/MaaCommonAssets/tree/dabcd4681ac990dc4361de26416d986abd80e4aa/OCR/ppocr_v6/small)（MIT）。`resource/model/ocr/rec.onnx` 与 `keys.txt` 采用基于 `PP-OCRv6_small_rec` 微调并完整支持越南语（134 个带声调字母）与中/英/日文的 [antialberteinstein/PP-OCRv6-small-rec-vi](https://huggingface.co/antialberteinstein/PP-OCRv6-small-rec-vi)（Apache-2.0），基础模型源自 [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR)（Apache-2.0）；许可证分别见 `licenses/MaaCommonAssets-MIT.txt` 和 `licenses/PaddleOCR-Apache-2.0.txt`，来源、版本和校验值见 `build/resource-models.lock.json`。
 
 JS 和 Rust 依赖的精确版本见 `client/pnpm-lock.yaml` 和 `client/src-tauri/Cargo.lock`。打包时收集依赖附带的许可证，保存至发布包的 `licenses/dependencies/`，清单见该目录的 `index.json`。
 

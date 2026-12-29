@@ -904,10 +904,9 @@ class Runtime:
                 if regex:
                     if re.search(pattern, hit.text, flags=flags):
                         return hit
-                    if not hit.text.isascii():
-                        norm = normalize_zh_ocr(hit.text)
-                        if norm != hit.text and re.search(pattern, norm, flags=flags):
-                            return hit
+                    norm = normalize_zh_ocr(hit.text)
+                    if norm != hit.text and re.search(pattern, norm, flags=flags):
+                        return hit
                     continue
                 if zh_text_matches(hit.text, pattern, exact=exact, ignore_case=ignore_case):
                     return hit

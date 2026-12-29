@@ -169,22 +169,32 @@ def to_simplified(text: str) -> str:
 
 
 def normalize_zh_ocr(text: str) -> str:
-    """Normalize Traditional Chinese glyphs and verified zh-TW UI terms to canonical Simplified."""
-    if not text or text.isascii():
+    """Normalize Traditional Chinese, zh-TW regional terms, and Vietnamese UI text to canonical Simplified."""
+    if not text:
         return text
-    simplified = text.translate(TRAD_TO_SIMP)
-    return _UI_ALIAS_RE.sub(lambda m: ZH_UI_REGIONAL_ALIASES[m.group(0)], simplified)
+    if not text.isascii():
+        simplified = text.translate(TRAD_TO_SIMP)
+        aliased = _UI_ALIAS_RE.sub(lambda m: ZH_UI_REGIONAL_ALIASES[m.group(0)], simplified)
+        if aliased != simplified or any("\u3400" <= ch <= "\u9fff" for ch in aliased):
+            return aliased
+    from kpetit.agent.vi_text import normalize_vi_ocr
+    return normalize_vi_ocr(text)
 
 
 def normalize_zh_recipe_name(text: str) -> str:
-    """Normalize Traditional Chinese glyphs and official zh-TW dish/crop names to canonical Simplified."""
-    if not text or text.isascii():
+    """Normalize Traditional Chinese, zh-TW, and official Vietnamese dish/crop/item names to canonical Simplified."""
+    if not text:
         return text
-    simplified = text.translate(TRAD_TO_SIMP)
-    direct = ZH_RECIPE_AND_CROP_ALIASES.get(simplified)
-    if direct is not None:
-        return direct
-    return _RECIPE_ALIAS_RE.sub(lambda m: ZH_RECIPE_AND_CROP_ALIASES[m.group(0)], simplified)
+    if not text.isascii():
+        simplified = text.translate(TRAD_TO_SIMP)
+        direct = ZH_RECIPE_AND_CROP_ALIASES.get(simplified)
+        if direct is not None:
+            return direct
+        aliased = _RECIPE_ALIAS_RE.sub(lambda m: ZH_RECIPE_AND_CROP_ALIASES[m.group(0)], simplified)
+        if aliased != simplified or any("\u3400" <= ch <= "\u9fff" for ch in aliased):
+            return aliased
+    from kpetit.agent.vi_text import normalize_vi_game_name
+    return normalize_vi_game_name(text)
 
 
 def zh_text_matches(
@@ -194,15 +204,15 @@ def zh_text_matches(
     exact: bool = False,
     ignore_case: bool = False,
 ) -> bool:
-    """Match OCR `text` against `pattern`, accepting both Simplified and Traditional Chinese."""
+    """Match OCR `text` against `pattern`, accepting Simplified, Traditional Chinese, and Vietnamese."""
     if not text or not pattern:
         return False
     raw_text = text.casefold() if ignore_case else text
     raw_pat = pattern.casefold() if ignore_case else pattern
     if raw_text == raw_pat if exact else raw_pat in raw_text:
         return True
-    if text.isascii() and pattern.isascii():
-        return False
     norm_text = normalize_zh_ocr(raw_text)
     norm_pat = normalize_zh_ocr(raw_pat)
+    if norm_text == raw_text and norm_pat == raw_pat:
+        return False
     return norm_text == norm_pat if exact else norm_pat in norm_text

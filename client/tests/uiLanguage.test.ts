@@ -18,7 +18,7 @@ describe('uiLanguage', () => {
   it('returns exact supported tags unchanged', () => {
     expect(uiLanguage('zh-TW')).toBe('zh-TW');
     expect(uiLanguage('vi-VN')).toBe('vi-VN');
-    expect(uiLanguage()).toBe('en-US');
+    expect(uiLanguage()).toBe('vi-VN');
   });
 
   it('maps language prefixes to a supported tag', () => {

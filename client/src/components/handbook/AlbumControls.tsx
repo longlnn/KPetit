@@ -38,8 +38,8 @@ import { Button } from '../ui/Button';
 
 /** `section`：从家具页或服饰页打开，默认只同步那一类 */
 export function AlbumControls({ section }: { section?: AlbumSectionKey }) {
-  const { t, i18n } = useTranslation();
-  const showLanguageNotice = i18n.language !== 'zh-CN';
+  const { t } = useTranslation();
+  const showLanguageNotice = false;
   const [open, setOpen] = useState(false);
   const [memoryError, setMemoryError] = useState(false);
   const saved = open ? correctionCount() : 0;

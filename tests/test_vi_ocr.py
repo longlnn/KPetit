@@ -1,0 +1,74 @@
+"""Unit tests for Vietnamese (vi-VN) OCR normalization, model dictionary, and game matchers."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import unittest
+
+from kpetit.agent.vi_text import normalize_vi_game_name, normalize_vi_ocr, vi_compact, vi_fold_ascii
+from kpetit.agent.zh_text import normalize_zh_ocr, normalize_zh_recipe_name, zh_text_matches
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class ViOcrTests(unittest.TestCase):
+    def test_ocr_dictionary_contains_full_vietnamese_alphabet(self):
+        keys = set((ROOT / "resource/model/ocr/keys.txt").read_text(encoding="utf-8").splitlines())
+        vi_chars = (
+            "ăâđêôơưáàảãạấầẩẫậắằẳẵặéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ"
+            "ĂÂĐÊÔƠƯÁÀẢÃẠẤẦẨẪẬẮẰẲẴẶÉÈẺẼẸẾỀỂỄỆÍÌỈĨỊÓÒỎÕỌỐỒỔỖỘỚỜỞỠỢÚÙỦŨỤỨỪỬỮỰÝỲỶỸỴ"
+        )
+        missing = [ch for ch in vi_chars if ch not in keys]
+        self.assertEqual(missing, [])
+
+    def test_vi_ui_normalization_and_space_drop_tolerance(self):
+        self.assertEqual(normalize_zh_ocr("Nhận tất cả"), "一键领取")
+        self.assertEqual(normalize_zh_ocr("Nhậntấtcả"), "一键领取")
+        self.assertEqual(normalize_zh_ocr("Nhan tat ca"), "一键领取")
+        self.assertEqual(normalize_zh_ocr("Xác nhận"), "确认")
+        self.assertEqual(normalize_zh_ocr("Hộp thư"), "飞件箱")
+        self.assertEqual(normalize_zh_ocr("Dấu Chân Loomix"), "络米足迹")
+        self.assertEqual(normalize_zh_ocr("Trung tâm sự kiện"), "活动中心")
+        self.assertEqual(normalize_zh_ocr("Bộ Sưu Tập"), "万象收藏")
+        self.assertEqual(normalize_zh_ocr("Chợ Ngân Hà"), "星空街市")
+        self.assertEqual(normalize_zh_ocr("Tiệm Của Glenn"), "格连商店")
+        self.assertEqual(normalize_zh_ocr("Đăng nhập"), "登录")
+        self.assertEqual(normalize_zh_ocr("Bắt đầu trò chơi"), "开始游戏")
+        self.assertEqual(normalize_zh_ocr("Nhấn vào chỗ bất kỳ để tiếp tục"), "点击屏幕继续")
+        self.assertIn("兑换成功", normalize_zh_ocr("Đổi thành công! Vui lòng vào hộp thư để nhận"))
+        self.assertIn("网络异常", normalize_zh_ocr("Mạng bất thường, vui lòng đăng nhập lại (2001/4)"))
+
+        # Must match via zh_text_matches seamlessly
+        self.assertTrue(zh_text_matches("Nhận tất cả", "一键领取", exact=True))
+        self.assertTrue(zh_text_matches("Trung tâm sự kiện", "活动中心"))
+        self.assertTrue(zh_text_matches("Tiệm Của Glenn", "格连商店"))
+
+    def test_generic_english_and_uid_untouched(self):
+        self.assertEqual(normalize_zh_ocr("UID: 123456789"), "UID: 123456789")
+        self.assertEqual(normalize_zh_ocr("Tap anywhere to continue"), "Tap anywhere to continue")
+        self.assertEqual(normalize_vi_ocr("活动中心"), "活动中心")
+
+    def test_official_vietnamese_game_names_bundled(self):
+        self.assertEqual(normalize_vi_game_name("Cá Koi Calico"), "三色锦鲤")
+        self.assertEqual(normalize_vi_game_name("CáKoiCalico"), "三色锦鲤")
+        self.assertEqual(normalize_zh_recipe_name("Bánh Quy Đám Mây"), "云朵小饼干")
+        self.assertEqual(normalize_zh_recipe_name("Bắp Cải Tươi Tốt"), "丰硕卷心菜")
+        self.assertEqual(normalize_zh_ocr("Yunguo"), "云果")
+        self.assertEqual(normalize_zh_ocr("Isaki"), "伊佐奇")
+        self.assertEqual(vi_compact("Cá Koi Calico!"), "cákoicalico")
+        self.assertEqual(vi_fold_ascii("Bánh Quy Đám Mây"), "banhquydammay")
+
+    def test_pipeline_json_matches_vietnamese_prompts(self):
+        common = json.loads((ROOT / "resource/pipeline/common.json").read_text(encoding="utf-8"))
+        self.assertIn("Điện thoại", common["KPetit_MainDetected"]["expected"])
+        self.assertIn("Nhận thưởng", common["KPetit_RewardLayer"]["expected"])
+
+        start_game = json.loads((ROOT / "resource/pipeline/start_game.json").read_text(encoding="utf-8"))
+        self.assertRegex("Nhấn để vào trò chơi", start_game["KPetit_StartGame_Enter"]["expected"])
+        self.assertRegex("Đang tải", start_game["KPetit_StartGame_Loading"]["expected"])
+        self.assertRegex("Xác nhận", start_game["KPetit_StartGame_UpdateButton"]["expected"])
+        self.assertRegex("Đăng nhập", start_game["KPetit_StartGame_Login"]["expected"])
+
+
+if __name__ == "__main__":
+    unittest.main()

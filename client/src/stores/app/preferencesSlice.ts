@@ -25,10 +25,10 @@ import { lookupInterfaceI18n, syncPresetInstanceNames } from './interfaceI18n';
 
 export function createPreferencesSlice(set: AppStore['setState'], get: AppStore['getState']) {
   return {
-    // 主题和语言
+    // 主题和语言（KPetit 默认界面语言为越南语 vi-VN）
     theme: 'light',
     accentColor: 'petit',
-    language: 'system',
+    language: 'vi-VN',
     backgroundImage: undefined,
     backgroundOpacity: 50,
     winterSnowEnabled: true,
