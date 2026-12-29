@@ -198,7 +198,7 @@ const ALBUM_TRAD_TO_SIMP: Readonly<Record<string, string>> = {
 
 const CJK_RE = /[\u3400-\u9fff]/;
 const VI_HANDBOOK_NAMES: Readonly<Record<string, string>> = viNames.names;
-const VI_MARKET_NAMES: Readonly<Record<string, string>> = viMarketNames;
+const VI_MARKET_NAMES: Readonly<Record<string, string>> = viMarketNames.names;
 const VI_LIVING_LABELS: Readonly<Record<string, string>> = livingLocale.labels.vi;
 
 function viLabelForZh(zh: string): string | undefined {

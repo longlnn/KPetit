@@ -64,6 +64,7 @@ VI_EXACT_UI_ALIASES: dict[str, str] = {
     "bỏ qua": "跳过",
     "nhận": "领取",
     "đã nhận": "已领取",
+    "nhận thưởng": "领取奖励",
     "đổi": "兑换",
     "mua": "购买",
     "bán": "出售",
@@ -294,12 +295,9 @@ VI_PHRASE_UI_ALIASES: dict[str, str] = {
     "khởi động lại game": "重启游戏",
     "khởi động lại": "重新启动",
     # Continue / Claim / Reward overlays
-    "nhấn vào chỗ bất kỳ để nhận thưởng": "点击任意处领取奖励",
-    "chạm vào chỗ bất kỳ để nhận thưởng": "点击任意处领取奖励",
-    "nhấn vào nơi bất kỳ để nhận thưởng": "点击任意处领取奖励",
-    "nhấn bất kỳ đâu để nhận thưởng": "点击任意处领取奖励",
-    "nhấn vào chỗ bất kỳ để nhận": "点击任意处领取",
-    "chạm vào chỗ bất kỳ để nhận": "点击任意处领取",
+    # Note: monthly/season pass daily claim overlays ("Nhấn vào chỗ bất kỳ để nhận thưởng",
+    # "Thẻ Tháng", "Thẻ Mùa", "Gia hạn") are handled natively by `ui_overlays.py` with
+    # Vietnamese purchase-protection rules, so keep them untranslated here.
     "nhấn vào chỗ bất kỳ để tiếp tục": "点击屏幕继续",
     "chạm vào chỗ bất kỳ để tiếp tục": "点击屏幕继续",
     "nhấn vào nơi bất kỳ để tiếp tục": "点击屏幕继续",
@@ -314,13 +312,6 @@ VI_PHRASE_UI_ALIASES: dict[str, str] = {
     "vật phẩm nhận được": "获得物品",
     "nhận vật phẩm": "获得物品",
     "chúc mừng nhận được": "恭喜获得",
-    "nhận thưởng": "领取奖励",
-    "phúc lợi hằng ngày thẻ tháng": "种星月卡每日福利",
-    "phúc lợi ngày thẻ tháng": "种星月卡每日福利",
-    "quà hằng ngày thẻ mùa": "季卡每日赠礼",
-    "quà ngày thẻ mùa": "季卡每日赠礼",
-    "thẻ tháng trồng sao": "种星月卡",
-    "thẻ tháng": "月卡",
     # Main HUD & Phone Apps
     "hiển thị con trỏ chuột": "显示鼠标",
     "hiển thị chuột": "显示鼠标",
