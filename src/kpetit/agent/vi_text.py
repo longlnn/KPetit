@@ -27,7 +27,7 @@ from kpetit.paths import app_root
 
 _CJK_RE = re.compile(r"[\u3400-\u9fff]")
 _PUNCT_SPACE_RE = re.compile(r"[\s.,!?:;·•()\[\]「」【】\-_/\"'“”‘’~`…]+")
-_COUNT_RE = re.compile(r"\b\d+\s*/\s*\d+\b")
+_COUNT_RE = re.compile(r"\d+\s*/\s*\d+")
 _VI_DIACRITIC_RE = re.compile(
     r"[ăâđêôơưáàảãạấầẩẫậắằẳẵặéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ"
     r"ĂÂĐÊÔƠƯÁÀẢÃẠẤẦẨẪẬẮẰẲẴẶÉÈẺẼẸẾỀỂỄỆÍÌỈĨỊÓÒỎÕỌỐỒỔỖỘỚỜỞỠỢÚÙỦŨỤỨỪỬỮỰÝỲỶỸỴ]"
@@ -96,11 +96,19 @@ VI_EXACT_UI_ALIASES: dict[str, str] = {
     "nhà nhỏ": "小栖地",
     "thông báo": "提示",
     # Album sections & short tab titles (Omnidex / 万象收藏)
+    "vạn tượng": "万象收藏",
+    "bách khoa": "万象收藏",
+    "sổ tay": "万象收藏",
     "sinh vật": "生物",
+    "động vật": "生物",
     "thực vật": "植物",
     "món ăn": "菜肴",
     "ẩm thực": "菜肴",
     "món ngon": "菜肴",
+    "đồ ăn": "菜肴",
+    "thức ăn": "菜肴",
+    "nấu nướng": "菜肴",
+    "món nấu": "菜肴",
     "nội thất": "家具",
     "trang phục": "服饰",
     "quần áo": "服饰",
@@ -114,10 +122,14 @@ VI_EXACT_UI_ALIASES: dict[str, str] = {
     "côn trùng": "陆地",
     "bờ biển": "海岸",
     "ven biển": "海岸",
+    "ven bờ": "海岸",
     "bãi biển": "海岸",
+    "bãi cạn": "海岸",
     "cây trồng": "作物",
     "nông sản": "作物",
     "nông trại": "作物",
+    "hoa màu": "作物",
+    "trồng trọt": "作物",
     "hoa": "花",
     "hoa cỏ": "花",
     "loài hoa": "花",
@@ -164,7 +176,12 @@ VI_PHRASE_UI_ALIASES: dict[str, str] = {
     # Album / Omnidex headers, sections & tabs
     "bộ sưu tập vạn tượng": "万象收藏",
     "vạn tượng sưu tập": "万象收藏",
+    "thu thập vạn tượng": "万象收藏",
+    "bách khoa toàn thư": "万象收藏",
+    "sổ tay sưu tập": "万象收藏",
     "bộ sưu tập": "万象收藏",
+    "vạn tượng": "万象收藏",
+    "bách khoa": "万象收藏",
     "điểm sưu tập": "收藏值",
     "giá trị sưu tập": "收藏值",
     "sinh vật thủy sinh": "生物 水生",
@@ -172,27 +189,45 @@ VI_PHRASE_UI_ALIASES: dict[str, str] = {
     "sinh vật trên cạn": "生物 陆地",
     "sinh vật bờ biển": "生物 海岸",
     "sinh vật ven biển": "生物 海岸",
+    "sinh vật ven bờ": "生物 海岸",
+    "sinh vật biển": "生物 海岸",
     "sinh vật nước": "水生",
     "thủy sinh": "水生",
     "thuỷ sinh": "水生",
     "trên cạn": "陆地",
     "lục địa": "陆地",
+    "côn trùng": "陆地",
     "bờ biển": "海岸",
     "ven biển": "海岸",
+    "ven bờ": "海岸",
     "bãi biển": "海岸",
+    "bãi cạn": "海岸",
     "cây trồng": "作物",
     "nông trại": "作物",
     "nông sản": "作物",
+    "hoa màu": "作物",
+    "trồng trọt": "作物",
     "loài hoa": "花",
     "hoa cỏ": "花",
     "sinh vật": "生物",
+    "động vật": "生物",
     "thực vật": "植物",
     "món ăn": "菜肴",
     "ẩm thực": "菜肴",
+    "món ngon": "菜肴",
+    "đồ ăn": "菜肴",
+    "thức ăn": "菜肴",
+    "nấu nướng": "菜肴",
+    "món nấu": "菜肴",
     "nội thất chức năng": "功能家具",
     "nội thất cơ bản": "起居",
+    "sinh hoạt": "起居",
+    "chức năng": "功能家具",
+    "tính năng": "功能家具",
     "nội thất liền": "硬装",
+    "kiến trúc": "硬装",
     "đồ trang trí": "装饰物",
+    "trang trí": "装饰物",
     "bố trí ngoài trời": "户外布设",
     "ngoài trời": "户外布设",
     "cây xanh": "绿植",
@@ -211,6 +246,7 @@ VI_PHRASE_UI_ALIASES: dict[str, str] = {
     "trang phục": "服饰",
     "quần áo": "服饰",
     "tạp hóa": "杂物",
+    "linh tinh": "杂物",
     # Backpack sorting & cooking UI
     "thứ tự mặc định": "默认顺序",
     "theo phẩm chất": "按品质",
@@ -391,6 +427,14 @@ def _build_lookup_tables(
 
 _EXACT_COMPACT, _EXACT_ASCII = _build_lookup_tables({**VI_EXACT_UI_ALIASES, **VI_PHRASE_UI_ALIASES})
 
+# Accent-folded exact lookup for short Vietnamese tab/section words (used ONLY when paired with
+# an explicit X/Y collection progress count, e.g. "Món ãn 80/120" or "Ao 12/40").
+_COUNT_TOKEN_ASCII: dict[str, str] = {}
+for _vi_k, _zh_v in {**VI_EXACT_UI_ALIASES, **VI_PHRASE_UI_ALIASES}.items():
+    _fk = vi_fold_ascii(_vi_k)
+    if _fk and len(_fk) >= 2:
+        _COUNT_TOKEN_ASCII.setdefault(_fk, _zh_v)
+
 # Phrases sorted longest-first for substring normalization.
 _PHRASE_COMPACT_ITEMS: tuple[tuple[str, str], ...] = tuple(
     sorted(
@@ -410,10 +454,24 @@ _PHRASE_ASCII_ITEMS: tuple[tuple[str, str], ...] = tuple(
         reverse=True,
     )
 )
+# Shorter accent-folded phrases (len >= 5, e.g. "monan", "bobien", "venbo", "doan", "hoaco",
+# "caxanh") allowed when text has Vietnamese diacritics OR carries an X/Y progress count.
+_PHRASE_SHORT_ASCII_ITEMS: tuple[tuple[str, str], ...] = tuple(
+    sorted(
+        (
+            (vi_fold_ascii(k), v)
+            for k, v in VI_PHRASE_UI_ALIASES.items()
+            if len(vi_fold_ascii(k)) >= 4
+        ),
+        key=lambda item: len(item[0]),
+        reverse=True,
+    )
+)
 
 
 @lru_cache(maxsize=1)
 def _load_vi_game_names() -> tuple[
+    dict[str, str],
     dict[str, str],
     dict[str, str],
     tuple[tuple[str, str], ...],
@@ -437,6 +495,7 @@ def _load_vi_game_names() -> tuple[
 
     compact_map: dict[str, str] = {}
     ascii_map: dict[str, str] = {}
+    short_ascii_map: dict[str, str] = {}
     handbook_substring_map: dict[str, str] = {}
     for section in ("names", "album_sets", "living_names"):
         table = raw_data.get(section)
@@ -451,8 +510,14 @@ def _load_vi_game_names() -> tuple[
                 if section in ("names", "album_sets") and len(ck) >= 5:
                     handbook_substring_map[ck] = zh_name
             fk = vi_fold_ascii(vi_name)
-            if fk and len(fk) >= 5 and fk not in ascii_map:
-                ascii_map[fk] = zh_name
+            if not fk:
+                continue
+            if len(fk) >= 5:
+                if fk not in ascii_map:
+                    ascii_map[fk] = zh_name
+            elif len(fk) >= 2 and (_VI_DIACRITIC_RE.search(vi_name) or " " in vi_name.strip()):
+                if fk not in short_ascii_map:
+                    short_ascii_map[fk] = zh_name
 
     # Longest-first compact entries for substring extraction in dialogue/toasts (handbook items only)
     substring_items = tuple(
@@ -460,7 +525,7 @@ def _load_vi_game_names() -> tuple[
     )
     # Index for conservative fuzzy nameplate matching on folded ASCII keys
     fuzzy_items = tuple(ascii_map.items())
-    return compact_map, ascii_map, substring_items, fuzzy_items
+    return compact_map, ascii_map, short_ascii_map, substring_items, fuzzy_items
 
 
 def _fuzzy_match_vi_name(fk: str, fuzzy_items: tuple[tuple[str, str], ...]) -> str | None:
@@ -492,7 +557,7 @@ def normalize_vi_game_name(text: str, *, fuzzy: bool = True) -> str:
     """Map an official Vietnamese item/fish/crop/flower/dish/creature/NPC/living name to Simplified Chinese."""
     if not text or _CJK_RE.search(text):
         return text
-    compact_map, ascii_map, _, fuzzy_items = _load_vi_game_names()
+    compact_map, ascii_map, short_ascii_map, _, fuzzy_items = _load_vi_game_names()
     ck = vi_compact(text)
     if not ck:
         return text
@@ -505,7 +570,13 @@ def normalize_vi_game_name(text: str, *, fuzzy: bool = True) -> str:
     hit = ascii_map.get(fk)
     if hit is not None:
         return hit
-    if fuzzy and (_VI_DIACRITIC_RE.search(text) or " " in text.strip()):
+    # Short Vietnamese item names (e.g. "Cá Hề", "Cá Hổ", "Tỏi", "Ngô", "Dứa") with a dropped accent.
+    stripped = text.strip()
+    if len(fk) < 5 and (_VI_DIACRITIC_RE.search(stripped) or " " in stripped or not stripped.isupper()):
+        short_hit = short_ascii_map.get(fk)
+        if short_hit is not None:
+            return short_hit
+    if fuzzy and (_VI_DIACRITIC_RE.search(stripped) or " " in stripped or len(fk) >= 8):
         fuzzy_hit = _fuzzy_match_vi_name(fk, fuzzy_items)
         if fuzzy_hit is not None:
             return fuzzy_hit
@@ -529,13 +600,13 @@ def normalize_vi_ocr(text: str) -> str:
     if not ck:
         return text
 
-    # 1. Exact UI / button / header / tab match (handles dropped spaces like "Nhậntấtcả" or "Thủysinh 48/96")
+    # 1. Exact UI / button / header / tab match (handles dropped spaces like "Nhậntấtcả" or "Thủysinh48/96")
     exact = _EXACT_COMPACT.get(ck)
     if exact is not None:
         return f"{exact}{count_suffix}"
 
     # 2. Exact official Vietnamese game name (fish, crop, flower, dish, creature, NPC, furniture, clothing)
-    compact_names, ascii_names, substring_names, _ = _load_vi_game_names()
+    compact_names, ascii_names, _, substring_names, _ = _load_vi_game_names()
     if not counts:
         name_hit = compact_names.get(ck)
         if name_hit is not None:
@@ -548,7 +619,11 @@ def normalize_vi_ocr(text: str) -> str:
         exact_ascii = _EXACT_ASCII.get(fk)
         if exact_ascii is not None:
             return f"{exact_ascii}{count_suffix}"
-        if not counts:
+        if counts:
+            token_ascii = _COUNT_TOKEN_ASCII.get(fk)
+            if token_ascii is not None:
+                return f"{token_ascii}{count_suffix}"
+        else:
             name_ascii = ascii_names.get(fk)
             if name_ascii is not None:
                 return name_ascii
@@ -564,19 +639,23 @@ def normalize_vi_ocr(text: str) -> str:
                 matched_parts.append(zh_val)
             remaining_ck = remaining_ck.replace(vi_ck, " ")
 
-    if not matched_parts and fk:
-        remaining_fk = fk
-        for vi_fk, zh_val in _PHRASE_ASCII_ITEMS:
+    if fk and (not matched_parts or counts):
+        remaining_fk = vi_fold_ascii(remaining_ck) if matched_parts else fk
+        ascii_table = _PHRASE_SHORT_ASCII_ITEMS if (counts or has_vi_accent) else _PHRASE_ASCII_ITEMS
+        for vi_fk, zh_val in ascii_table:
             if vi_fk in remaining_fk:
                 if zh_val not in matched_parts:
                     matched_parts.append(zh_val)
                 remaining_fk = remaining_fk.replace(vi_fk, " ")
 
-    # Also check short exact tab tokens when paired with a progress count (e.g. "Sinh vật Hoa 12/40" or "Cá 48/96")
+    # Also check short exact/accent-folded tab tokens when paired with a progress count
+    # (e.g. "Thực vật · Hoa 12/40", "Sinh vật · Bờ biên 15/30", "Trang phục · Áo 12/40")
     if counts and remaining_ck.strip():
-        for tok in label_only.split():
+        for tok in re.split(r"[\s·•\-/|,:;]+", label_only):
             tok_ck = vi_compact(tok)
-            tok_zh = _EXACT_COMPACT.get(tok_ck)
+            if not tok_ck:
+                continue
+            tok_zh = _EXACT_COMPACT.get(tok_ck) or _COUNT_TOKEN_ASCII.get(vi_fold_ascii(tok))
             if tok_zh and tok_zh not in matched_parts:
                 matched_parts.append(tok_zh)
 
@@ -589,6 +668,11 @@ def normalize_vi_ocr(text: str) -> str:
                 break
 
     if matched_parts:
+        # Disambiguate shared Vietnamese "Bộ" between furniture lead tab (套组) and clothing lead tab (套装).
+        if "服饰" in matched_parts and "套组" in matched_parts:
+            matched_parts = ["套装" if p == "套组" else p for p in matched_parts]
+        elif "家具" in matched_parts and "套装" in matched_parts:
+            matched_parts = ["套组" if p == "套装" else p for p in matched_parts]
         return f"{' '.join(matched_parts)}{count_suffix}"
 
     return text

@@ -1,5 +1,8 @@
 import i18n from '@/i18n';
 import { dispatchWorkbenchProgressReload } from '@/hooks/useSaveWorkbenchProgress';
+import viNames from '@/data/handbook/viNames.json';
+import viMarketNames from '@/data/aggregatorViNames.json';
+import livingLocale from '@/data/handbook/locales/living.json';
 import { creatures, findFishCreatureId } from './handbookCreatures';
 import { FISH_TRAD_TO_SIMP } from './fishRarity';
 import { CROP_CATALOG } from './cropPlantingData';
@@ -193,6 +196,15 @@ const ALBUM_TRAD_TO_SIMP: Readonly<Record<string, string>> = {
   餘: '余', 薑: '姜', 乾: '干', 祕: '秘', 後: '后', 醜: '丑', 穫: '获',
 };
 
+const CJK_RE = /[\u3400-\u9fff]/;
+const VI_HANDBOOK_NAMES: Readonly<Record<string, string>> = viNames.names;
+const VI_MARKET_NAMES: Readonly<Record<string, string>> = viMarketNames;
+const VI_LIVING_LABELS: Readonly<Record<string, string>> = livingLocale.labels.vi;
+
+function viLabelForZh(zh: string): string | undefined {
+  return VI_HANDBOOK_NAMES[zh] ?? VI_MARKET_NAMES[zh] ?? VI_LIVING_LABELS[zh];
+}
+
 function foldVariants(name: string): string {
   return Array.from(name, (ch) => ALBUM_TRAD_TO_SIMP[ch] ?? ch).join('');
 }
@@ -202,6 +214,16 @@ function normalizeName(raw: string): string {
     .normalize('NFKC')
     .replace(/[\s·・\-－_'"“”‘’()（）[\]【】]+/g, '')
     .trim();
+}
+
+function foldViName(raw: string): string {
+  return raw
+    .normalize('NFC')
+    .replace(/[đĐ]/g, 'd')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[\s·・\-－_.,!?:;'"“”‘’()（）[\]【】/]+/g, '');
 }
 
 /** True when `a` and `b` differ by at most 1 edit (insert, delete, or substitute) by Unicode code points. */
@@ -247,16 +269,34 @@ function suggestNames(
   const name = foldVariants(normalizeName(raw));
   const nameLen = [...name].length;
   if (nameLen < 2) return [];
+  const isNonCjk = !CJK_RE.test(name);
+  const viRaw = isNonCjk ? foldViName(raw) : '';
   const knownFish = tab === 'fish' ? findFishCreatureId(name) : undefined;
   const options = new Map<Id, { label: string; rank: number }>();
   for (const [label, id] of entries) {
     if (matched.has(id)) continue;
     const candidate = foldVariants(normalizeName(label));
     const known = id === knownFish || candidate === name;
-    if (!known && !isEditDistanceOne(name, candidate)) continue;
-    // Prioritize known OCR variants, then a substitution over adding/removing a character.
-    const rank = known ? 0 : [...candidate].length === nameLen ? 1 : 2;
-    if (rank < (options.get(id)?.rank ?? Infinity)) options.set(id, { label, rank });
+    let rank: number | null = null;
+    if (known) {
+      rank = 0;
+    } else if (!isNonCjk && isEditDistanceOne(name, candidate)) {
+      // Prioritize known OCR variants, then a substitution over adding/removing a character.
+      rank = [...candidate].length === nameLen ? 1 : 2;
+    } else if (isNonCjk && viRaw.length >= 4) {
+      const viCand = viLabelForZh(label);
+      if (viCand) {
+        const foldedCand = foldViName(viCand);
+        if (foldedCand === viRaw) {
+          rank = 0;
+        } else if (foldedCand.length >= 5 && isEditDistanceOne(viRaw, foldedCand)) {
+          rank = foldedCand.length === viRaw.length ? 1 : 2;
+        }
+      }
+    }
+    if (rank !== null && rank < (options.get(id)?.rank ?? Infinity)) {
+      options.set(id, { label, rank });
+    }
   }
   return [...options.values()].sort((a, b) => a.rank - b.rank).slice(0, 6).map(({ label }) => label);
 }
@@ -274,7 +314,10 @@ function nameLookup(tab: AlbumTab, entries: readonly [string, Id][], allowFuzzy:
   const byNormalized = new Map<string, Id>();
   // A folded name shared by distinct IDs must not fall through to fuzzy matching.
   const byVariant = new Map<string, Id | null>();
+  const byViExact = new Map<string, Id | null>();
+  const byViFolded = new Map<string, Id | null>();
   const normalizedEntries: [string, Id][] = [];
+  const viFoldedEntries: [string, Id][] = [];
   for (const [label, id] of entries) {
     const norm = normalizeName(label);
     if (!norm) continue;
@@ -283,10 +326,32 @@ function nameLookup(tab: AlbumTab, entries: readonly [string, Id][], allowFuzzy:
     const previous = byVariant.get(folded);
     byVariant.set(folded, previous === undefined || previous === id ? id : null);
     normalizedEntries.push([norm, id]);
+
+    const viLabel = viLabelForZh(label);
+    if (viLabel) {
+      const viNorm = normalizeName(viLabel).toLowerCase();
+      if (viNorm) {
+        const prevExact = byViExact.get(viNorm);
+        byViExact.set(viNorm, prevExact === undefined || prevExact === id ? id : null);
+      }
+      const viFold = foldViName(viLabel);
+      if (viFold) {
+        const prevFold = byViFolded.get(viFold);
+        byViFolded.set(viFold, prevFold === undefined || prevFold === id ? id : null);
+        viFoldedEntries.push([viFold, id]);
+      }
+    }
   }
   const exact: ExactMatch = (raw) => {
     const clean = normalizeName(raw);
-    return clean ? byNormalized.get(clean) ?? byVariant.get(foldVariants(clean)) : undefined;
+    if (!clean) return undefined;
+    const direct = byNormalized.get(clean) ?? byVariant.get(foldVariants(clean));
+    if (direct !== undefined) return direct;
+    if (!CJK_RE.test(clean)) {
+      const viHit = byViExact.get(clean.toLowerCase()) ?? byViFolded.get(foldViName(raw));
+      if (viHit !== undefined) return viHit;
+    }
+    return undefined;
   };
   const resolve = (raw: string, excluded?: ReadonlySet<Id>): Id | null | undefined => {
     const clean = normalizeName(raw);
@@ -297,6 +362,24 @@ function nameLookup(tab: AlbumTab, entries: readonly [string, Id][], allowFuzzy:
       byNormalized.get(clean) ??
       (alias ? (byNormalized.get(alias) ?? byVariant.get(foldVariants(alias))) : undefined) ??
       byVariant.get(folded);
+    // Vietnamese fallback when a raw Vietnamese nameplate reaches the client directly.
+    if (matchedId === undefined && !CJK_RE.test(clean)) {
+      const viFold = foldViName(raw);
+      matchedId = byViExact.get(clean.toLowerCase()) ?? (viFold ? byViFolded.get(viFold) : undefined);
+      if (allowFuzzy && matchedId === undefined && viFold.length >= 6) {
+        let viFuzzy: Id | null | undefined;
+        for (const [candVi, candidateId] of viFoldedEntries) {
+          if (candVi.length < 6 || candidateId === viFuzzy) continue;
+          if (excluded?.has(candidateId) || !isEditDistanceOne(viFold, candVi)) continue;
+          if (viFuzzy !== undefined) {
+            viFuzzy = null;
+            break;
+          }
+          viFuzzy = candidateId;
+        }
+        matchedId = viFuzzy;
+      }
+    }
     // Fishing lookalikes (e.g. 赤紅 → 赤魟) are only safe for incremental scans.
     if (tab === 'fish' && allowFuzzy && matchedId === undefined) {
       matchedId = findFishCreatureId(clean);
@@ -557,11 +640,17 @@ export function resolveAlbumItemId(tab: AlbumTab, label: string): Id | null {
   const folded = foldVariants(clean);
   const alias = OCR_ALIASES.get(clean) ?? OCR_ALIASES.get(folded);
   const aliasFolded = alias ? foldVariants(alias) : null;
+  const isNonCjk = !CJK_RE.test(clean);
+  const viFold = isNonCjk ? foldViName(label) : '';
   for (const [entryLabel, id] of catalogEntriesForTab(tab)) {
     const norm = normalizeName(entryLabel);
     if (norm === clean || (alias && norm === alias)) return id;
     const entryFolded = foldVariants(norm);
     if (entryFolded === folded || (aliasFolded && entryFolded === aliasFolded)) return id;
+    if (isNonCjk && viFold) {
+      const viEntry = viLabelForZh(entryLabel);
+      if (viEntry && foldViName(viEntry) === viFold) return id;
+    }
   }
   return null;
 }

@@ -92,6 +92,13 @@ export function localizeScanLine(line: string): string {
   if ((m = /^(.+?)\s*·\s*标题里的收集数量认不清（(.+?)），跳过，本地进度不变$/.exec(line))) {
     return `${viTab(m[1])} · Không đọc rõ số lượng trên tiêu đề (${m[2]}), bỏ qua để giữ nguyên tiến độ.`;
   }
+  if ((m = /^(.+?)\s*·\s*认出\s*(\d+)\s*件已收集，标题写着\s*(\d+)\s*件，这一栏没有采用，请重新同步$/.exec(line))) {
+    return `${viTab(m[1])} · Nhận diện ${m[2]} mục nhưng tiêu đề ghi ${m[3]}, bỏ qua mục này — hãy đồng bộ lại.`;
+  }
+  if ((m = /^(.+?)\s*·\s*已缓存识别结果（读出\s*(\d+)\s*\/\s*已收集\s*(\d+)\s*\/\s*图鉴\s*(\d+)）(?:。列表里数到\s*(\d+)\s*件，标题写着\s*(\d+)\s*件)?$/.exec(line))) {
+    const base = `${viTab(m[1])} · Đã lưu kết quả (đọc ${m[2]} / sưu tập ${m[3]} / bộ sưu tập ${m[4]})`;
+    return m[5] && m[6] ? `${base}. Đếm được ${m[5]} mục trên danh sách, tiêu đề ghi ${m[6]}` : base;
+  }
   if ((m = /^未识别到(.+?)，请确认游戏使用简体中文并保持在万象收藏界面。?$/.exec(line))) {
     return `Không nhận diện được mục ${viTab(m[1])}, hãy đảm bảo đang ở giao diện Bộ Sưu Tập.`;
   }

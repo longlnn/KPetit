@@ -263,23 +263,46 @@ def join_frames(frames: list[Frame]) -> Frame:
     return np.vstack([*strips, previous[bot_cut:]])
 
 
+_NOISE_NAME_RE = re.compile(r"^[\s?？.,·•\-_/\\|~`…!¡]+$")
+
+
+def _crop_nameplate(
+    image: Frame,
+    gray: Frame,
+    x: int,
+    y: int,
+    half_w: int,
+    top_pad: int,
+    bot_pad: int,
+) -> Frame:
+    height, width = gray.shape
+    x0, x1 = max(0, x - half_w), min(width, x + half_w)
+    y0, y1 = max(0, y - top_pad), min(height, y + bot_pad)
+    inner_x0, inner_x1 = max(0, x - (half_w - 10)), min(width, x + (half_w - 10))
+    below = gray[y1 : min(height, y1 + 20), inner_x0:inner_x1]
+    if below.size and int(np.count_nonzero(below < 140)) >= 15:
+        y0 = max(0, y0 - 2)
+        y1 = min(height, y1 + 22)
+    return image[y0:y1, x0:x1].copy()
+
+
 def nameplates(image: Frame, tab: str) -> Iterable[Frame]:
     """Yield cropped nameplate patches for every unlocked slot in a stitched uniform-UI image."""
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-    height = len(image)
+    height, width = gray.shape
     # Exclude the top title bar (y < 75) and bottom milestone bar (y >= height - 110);
     # the first group anchor circle can start around y = 89 in uniform 1280-wide UI.
     anchor_top = min(75, height)
     anchor_bot = max(anchor_top, height - 110)
     contours = cv2.findContours(
-        (gray[anchor_top:anchor_bot, :118] < 120).astype("uint8"),
+        (gray[anchor_top:anchor_bot, : min(130, width)] < 125).astype("uint8"),
         cv2.RETR_EXTERNAL,
         cv2.CHAIN_APPROX_SIMPLE,
     )[0]
     raw_anchors = sorted(
         y + anchor_top + 15
         for x, y, w, h in map(cv2.boundingRect, contours)
-        if 77 <= x <= 83 and 27 <= w <= 34 and 27 <= h <= 34
+        if 72 <= x <= 88 and 24 <= w <= 38 and 24 <= h <= 38
     )
     anchors: list[int] = []
     for anchor in raw_anchors:
@@ -291,7 +314,6 @@ def nameplates(image: Frame, tab: str) -> Iterable[Frame]:
     creature = tab in ("fish", "land", "star")
     # 16:9 fits 6 columns at x=167..1087 (pitch 184). 21:9 keeps the same height-scaled grid and
     # simply extends it rightwards to the wider canvas (8 columns at x=167..1455 on a 1707px frame).
-    width = image.shape[1]
     columns = [167 + 184 * i for i in range(16) if 167 + 184 * i + 85 <= width - 100]
     if tab == "crop":
         columns = columns[:-1]
@@ -300,15 +322,17 @@ def nameplates(image: Frame, tab: str) -> Iterable[Frame]:
         for y in range(top + 194, bottom - 20, pitch):
             for x in columns:
                 if creature:
-                    if (
-                        np.count_nonzero(gray[y - 13 : y + 14, x - 70 : x + 70] < 140)
-                        > 45
-                    ):
-                        yield image[
-                            max(0, y - 17) : min(height, y + 18), x - 85 : x + 85
-                        ].copy()
+                    band = gray[
+                        max(0, y - 15) : min(height, y + 20),
+                        max(0, x - 75) : min(width, x + 75),
+                    ]
+                    if np.count_nonzero(band < 140) > 32:
+                        yield _crop_nameplate(image, gray, x, y, 85, 17, 18)
                 else:
-                    icon = image[max(0, y - 128) : max(0, y - 42), x - 60 : x + 60]
+                    icon = image[
+                        max(0, y - 128) : max(0, y - 42),
+                        max(0, x - 60) : min(width, x + 60),
+                    ]
                     if icon.size == 0:
                         continue
                     sat = cv2.cvtColor(icon, cv2.COLOR_BGR2HSV)[:, :, 1]
@@ -318,9 +342,7 @@ def nameplates(image: Frame, tab: str) -> Iterable[Frame]:
                     sat[:34, -40:] = 0
                     if np.count_nonzero(sat > 70) >= 100:
                         z = y + (9 if tab == "dishes" else 0)
-                        yield image[
-                            max(0, z - 13) : min(height, z + 15), x - 90 : x + 90
-                        ].copy()
+                        yield _crop_nameplate(image, gray, x, z, 90, 13, 15)
 
 
 def normalize_sections_param(raw: object) -> tuple[str, ...]:
@@ -365,10 +387,22 @@ class Reader:
         )
         if not detail:
             return ""
-        hits = detail.filtered_results or detail.all_results or ()
-        text = " ".join(
-            str(hit.text).strip() for hit in hits if isinstance(hit, OCRResult) and str(hit.text).strip()
-        ).strip()
+        raw_hits = [
+            hit for hit in (detail.filtered_results or detail.all_results or ())
+            if isinstance(hit, OCRResult) and str(hit.text).strip()
+        ]
+        if len(raw_hits) > 1:
+            heights = [hit.box.h for hit in raw_hits if hit.box is not None and hit.box.h > 0]
+            line_step = max(12.0, float(np.median(heights)) * 0.75) if heights else 16.0
+            raw_hits.sort(
+                key=lambda h: (
+                    round((h.box.y + h.box.h * 0.5) / line_step),
+                    h.box.x,
+                )
+                if h.box is not None
+                else (9999, 0)
+            )
+        text = " ".join(str(hit.text).strip() for hit in raw_hits).strip()
         if text:
             return text
         best = getattr(detail, "best_result", None)
@@ -379,7 +413,7 @@ class Reader:
     @staticmethod
     def _canonicalize_name(tab: str, raw_name: str) -> str:
         text = raw_name.strip()
-        if not text:
+        if not text or _NOISE_NAME_RE.match(text):
             return ""
         vi_resolved = normalize_vi_game_name(text)
         if vi_resolved != text:

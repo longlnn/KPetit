@@ -55,27 +55,50 @@ class ViOcrTests(unittest.TestCase):
         self.assertEqual(normalize_vi_game_name("Cá Koi Callco"), "三色锦鲤")
         self.assertEqual(normalize_zh_recipe_name("Bánh Quy Đám Mây"), "云朵小饼干")
         self.assertEqual(normalize_zh_recipe_name("Bắp Cải Tươi Tốt"), "丰硕卷心菜")
-        # Furniture & clothing Vietnamese names bundled from aggregatorViNames.json
+        # Furniture & clothing Vietnamese names bundled from aggregatorViNames.json & living.json
         self.assertEqual(normalize_vi_game_name("Băng Đô Thời Gian 2027"), "2027时光发箍")
+        self.assertEqual(normalize_vi_game_name("Vợt Côn Trùng Đêm Sao"), "星夜捕虫网")
+        self.assertEqual(normalize_vi_game_name("Rìu Đa Năng Lumenite"), "辉晶镐斧")
+        # Short Vietnamese item names with dropped diacritics on 1280x720 screens
+        self.assertEqual(normalize_vi_game_name("Cá Hê"), "小丑鱼")
+        self.assertEqual(normalize_vi_game_name("Ca He"), "小丑鱼")
+        self.assertEqual(normalize_vi_game_name("Cá Hô"), "水虎鱼")
+        self.assertEqual(normalize_vi_game_name("Toi"), "大蒜")
+        self.assertEqual(normalize_vi_game_name("Dua"), "菠萝")
+        # Synthetic uppercase test tokens must remain untouched
+        self.assertEqual(normalize_vi_game_name("AAAQ"), "AAAQ")
         self.assertEqual(normalize_zh_ocr("Yunguo"), "云果")
         self.assertEqual(normalize_zh_ocr("Isaki"), "伊佐奇")
         self.assertEqual(vi_compact("Cá Koi Calico!"), "cákoicalico")
         self.assertEqual(vi_fold_ascii("Bánh Quy Đám Mây"), "banhquydammay")
 
     def test_album_headers_tabs_and_counts_in_vietnamese(self):
-        # Section & tab headers MUST preserve collection progress counts (e.g. 48/96)
+        # Section & tab headers MUST preserve collection progress counts (e.g. 48/96),
+        # including when PaddleOCR drops spaces between Vietnamese text and digits.
         self.assertEqual(normalize_zh_ocr("Bộ Sưu Tập Vạn Tượng"), "万象收藏")
+        self.assertEqual(normalize_zh_ocr("Bô Sưu Tâp Vạn Tượng"), "万象收藏")
         self.assertEqual(normalize_zh_ocr("Bộ Sưu Tập"), "万象收藏")
         self.assertEqual(normalize_zh_ocr("Thủy sinh 48/96"), "水生 48/96")
+        self.assertEqual(normalize_zh_ocr("Thủysinh48/96"), "水生 48/96")
         self.assertEqual(normalize_zh_ocr("Sinh vật Thủy sinh 48/96"), "生物 水生 48/96")
+        self.assertEqual(normalize_zh_ocr("Sinh vật · Thủy sinh48/96"), "生物 水生 48/96")
         self.assertEqual(normalize_zh_ocr("Trên cạn 12/40"), "陆地 12/40")
         self.assertEqual(normalize_zh_ocr("Bờ biển 15/30"), "海岸 15/30")
+        self.assertEqual(normalize_zh_ocr("Bờ biên 15/30"), "海岸 15/30")
+        self.assertEqual(normalize_zh_ocr("Sinh vật · Bờ biên 15/30"), "生物 海岸 15/30")
         self.assertEqual(normalize_zh_ocr("Cây trồng 12/20"), "作物 12/20")
+        self.assertEqual(normalize_zh_ocr("Câytrồng12/20"), "作物 12/20")
         self.assertEqual(normalize_zh_ocr("Nông trại 12/20"), "作物 12/20")
         self.assertEqual(normalize_zh_ocr("Hoa 35/60"), "花 35/60")
+        self.assertEqual(normalize_zh_ocr("Hoa35/60"), "花 35/60")
+        self.assertEqual(normalize_zh_ocr("Thực vật · Hoa 35/60"), "植物 花 35/60")
         self.assertEqual(normalize_zh_ocr("Món ăn 80/120"), "菜肴 80/120")
+        self.assertEqual(normalize_zh_ocr("Món ãn 80/120"), "菜肴 80/120")
+        self.assertEqual(normalize_zh_ocr("Mónăn80/120"), "菜肴 80/120")
         self.assertEqual(normalize_zh_ocr("Nội thất Liền 10/50"), "硬装 10/50")
+        self.assertEqual(normalize_zh_ocr("Nội thất · Nội thất chức năng 12/45"), "功能家具 家具 12/45")
         self.assertEqual(normalize_zh_ocr("Đồ Liền Thân 5/20"), "连体装 5/20")
+        self.assertEqual(normalize_zh_ocr("Trang phục · Áo 10/50"), "服饰 上装 10/50")
         # Section tiles on album home
         self.assertEqual(normalize_zh_ocr("Sinh vật"), "生物")
         self.assertEqual(normalize_zh_ocr("Thực vật"), "植物")

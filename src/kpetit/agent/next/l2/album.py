@@ -25,7 +25,7 @@ import numpy as np
 
 from kpetit.agent.creature_catalog import lookup_creature
 from kpetit.agent.img_types import Frame
-from kpetit.agent.next.l1 import BasicOps, Command, Observation
+from kpetit.agent.next.l1 import BasicOps, Command, Observation, TextHit
 from kpetit.agent.task_control import TaskStopped
 from kpetit.agent.vi_text import normalize_vi_game_name
 from kpetit.agent.zh_text import normalize_zh_ocr, normalize_zh_recipe_name, to_simplified
@@ -82,11 +82,11 @@ CREATURE_TABS = frozenset({"fish", "land", "star"})
 SUBPAGE_WORDS = ("杂物", *dict.fromkeys(word for section in ALBUM_SECTIONS for word in section.words))
 
 HOME = "万象收藏"
-HOME_ROI = (65, 0, 275, 78)
-TITLE_ROI = (65, 0, 410, 74)
+HOME_ROI = (65, 0, 440, 84)
+TITLE_ROI = (65, 0, 500, 84)
 TITLE_PICTURE = (10, 10, 250, 58)  # compared between pictures to notice a page change
 BACK_FROM_RIGHT, TOP_BUTTON_Y = 58, 40
-LABEL_REACH = (140, 75)  # half the area searched around a section's label
+LABEL_REACH = (180, 85)  # half the area searched around a section's label
 
 # The 获得物品 popup, in the centred band.
 POPUP_WORDS = ("点击屏幕继续", "点击空白处继续", "点击任意位置继续", "点击继续")
@@ -284,17 +284,61 @@ def _last_best(scores: Frame) -> tuple[float, int]:
 
 
 # ── reading a joined list ───────────────────────────────────────────────
+_NOISE_NAME_RE = re.compile(r"^[\s?？.,·•\-_/\\|~`…!¡]+$")
+
+
+def _sort_reading_order(hits: Sequence[TextHit]) -> list[TextHit]:
+    """Order multi-box OCR hits top-to-bottom by text line, then left-to-right."""
+    if len(hits) <= 1:
+        return list(hits)
+    heights = [hit.box[3] for hit in hits if hit.box is not None and hit.box[3] > 0]
+    line_step = max(12.0, float(np.median(heights)) * 0.75) if heights else 16.0
+
+    def key(item: tuple[int, TextHit]) -> tuple[int, int, int, int]:
+        idx, hit = item
+        if hit.box is None:
+            return (1, 0, 0, idx)
+        bx, by, _bw, bh = hit.box
+        cy = by + bh * 0.5
+        return (0, round(cy / line_step), bx, idx)
+
+    return [hit for _, hit in sorted(enumerate(hits), key=key)]
+
+
+def _crop_nameplate(
+    image: Frame,
+    gray: Frame,
+    x: int,
+    y: int,
+    half_w: int,
+    top_pad: int,
+    bot_pad: int,
+) -> Frame:
+    """Crop one nameplate, automatically extending downwards when a 2nd wrapped line is present."""
+    height, width = gray.shape
+    x0, x1 = max(0, x - half_w), min(width, x + half_w)
+    y0, y1 = max(0, y - top_pad), min(height, y + bot_pad)
+    # Long Vietnamese item names frequently wrap onto a second line on 1280x720 screens.
+    # Keep single-line crops identical when no ink appears in the second-line band below.
+    inner_x0, inner_x1 = max(0, x - (half_w - 10)), min(width, x + (half_w - 10))
+    below = gray[y1:min(height, y1 + 20), inner_x0:inner_x1]
+    if below.size and int(np.count_nonzero(below < TEXT_DARK)) >= 15:
+        y0 = max(0, y0 - 2)
+        y1 = min(height, y1 + 22)
+    return image[y0:y1, x0:x1].copy()
+
+
 def grouped_items(image: Frame, tab: str) -> list[AlbumItem]:
     """The collected items of a grouped list. Rows are placed from each group's round marker."""
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
     height, width = gray.shape
     top = min(75, height)
     bottom = max(top, height - LIST_FOOT)
-    contours = cv2.findContours((gray[top:bottom, :118] < 120).astype(np.uint8),
+    contours = cv2.findContours((gray[top:bottom, :min(130, width)] < 125).astype(np.uint8),
                                 cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)[0]
     markers: list[int] = []
     for y in sorted(y + top + 15 for x, y, w, h in map(cv2.boundingRect, contours)
-                    if 77 <= x <= 83 and 27 <= w <= 34 and 27 <= h <= 34):
+                    if 72 <= x <= 88 and 24 <= w <= 38 and 24 <= h <= 38):
         if not markers or y - markers[-1] > 20:
             markers.append(y)
     if not markers:
@@ -309,10 +353,11 @@ def grouped_items(image: Frame, tab: str) -> list[AlbumItem]:
         for y in range(start + 194, end - 20, 194 if creature else 198):
             for x in columns:
                 if creature:
-                    if np.count_nonzero(gray[y - 13:y + 14, x - 70:x + 70] < 140) > 45:
-                        items.append(AlbumItem(image[max(0, y - 17):y + 18, x - 85:x + 85].copy(), True))
+                    band = gray[max(0, y - 15):min(height, y + 20), max(0, x - 75):min(width, x + 75)]
+                    if np.count_nonzero(band < TEXT_DARK) > 32:
+                        items.append(AlbumItem(_crop_nameplate(image, gray, x, y, 85, 17, 18), True))
                     continue
-                icon = image[max(0, y - 128):max(0, y - 42), x - 60:x + 60]
+                icon = image[max(0, y - 128):max(0, y - 42), max(0, x - 60):min(width, x + 60)]
                 if not icon.size:
                     continue
                 colour = cv2.cvtColor(icon, cv2.COLOR_BGR2HSV)[:, :, 1]
@@ -320,7 +365,7 @@ def grouped_items(image: Frame, tab: str) -> list[AlbumItem]:
                 colour[-24:, -24:] = 0  # as it can the portrait of the neighbour a 秘制 dish comes from
                 if np.count_nonzero(colour > 70) >= 100:
                     z = y + (9 if tab == "dishes" else 0)
-                    items.append(AlbumItem(image[max(0, z - 13):z + 15, x - 90:x + 90].copy(), True))
+                    items.append(AlbumItem(_crop_nameplate(image, gray, x, z, 90, 13, 15), True))
     return items
 
 
@@ -343,9 +388,9 @@ def plain_items(image: Frame) -> list[AlbumItem]:
     dark = np.vstack([np.zeros((1, len(columns)), np.int64), np.cumsum(counts, axis=0)])
 
     def names(y: int) -> tuple[int, Frame]:
-        """How well a row of names fits at ``y``, and which columns show one."""
-        name = dark[min(limit, y + 10)] - dark[y - 9]
-        around = dark[y - 12] - dark[y - 19] + dark[min(limit, y + 42)] - dark[min(limit, y + 13)]
+        """How well a row of names fits at ``y``, and which columns show one (supports 1- and 2-line names)."""
+        name = dark[min(limit, y + 28)] - dark[y - 10]
+        around = dark[y - 12] - dark[y - 19] + dark[min(limit, y + 48)] - dark[min(limit, y + 31)]
         fit = int(np.minimum(name, MAX_NAME_PIXELS).sum() - 4 * around.sum())
         return fit, (name >= MIN_NAME_PIXELS) & (around * 4 < name)
 
@@ -355,18 +400,19 @@ def plain_items(image: Frame) -> list[AlbumItem]:
         places = [y for y in range(round(expected) - slack, round(expected) + slack + 1) if y + 10 <= limit]
         fits = {y: names(y)[0] for y in places}
         best = max(fits.values())
-        # Neighbouring places fit equally well: take the middle one, then centre on the text itself.
+        # Neighbouring places fit equally well: take the middle one, then centre on the first line of text.
         tied = [y for y in places if fits[y] >= best * 0.995]
         y = tied[len(tied) // 2] if best > 0 else round(expected)
         shown = names(y)[1]
         if shown.any():
             lines = np.arange(y - 14, min(limit, y + 15))
             weight = counts[lines][:, shown].sum(axis=1)
-            y = round(float((lines * weight).sum() / weight.sum()))
+            if weight.sum() > 0:
+                y = round(float((lines * weight).sum() / weight.sum()))
         for x, there in zip(columns, shown):
             if there:
                 collected = not is_unknown(image, x, y)
-                items.append(AlbumItem(image[max(0, y - 17):y + 18, x - 90:x + 90].copy(), collected,
+                items.append(AlbumItem(_crop_nameplate(image, gray, x, y, 90, 17, 18), collected,
                                        album_crop(image, x, y) if collected else None))
         expected, slack = (y if shown.any() else expected) + ROW_PITCH, ROW_SLACK
     return items
@@ -395,7 +441,7 @@ def album_items(image: Frame, tab: str) -> list[AlbumItem]:
 
 def canonical_name(tab: str, text: str) -> str:
     text = text.strip()
-    if not text:
+    if not text or _NOISE_NAME_RE.match(text):
         return ""
     vi_resolved = normalize_vi_game_name(text)
     if vi_resolved != text:
@@ -483,7 +529,7 @@ class AlbumVision:
     def _heading(self, observation: Observation, roi: tuple[int, int, int, int]) -> str:
         x, y, w, h = roi
         roi = (x, y, w, max(1, round(h * observation.scales[1])))
-        hits = self._ops.read(observation.frame, roi, min_score=0.0, anchor="hud")
+        hits = _sort_reading_order(self._ops.read(observation.frame, roi, min_score=0.0, anchor="hud"))
         return normalize_zh_ocr(" ".join(hit.text.strip() for hit in hits if hit.text.strip()))
 
     def is_home(self, observation: Observation) -> bool:
@@ -551,13 +597,18 @@ class AlbumVision:
 
     def find_title(self, words: Sequence[str], tries: int = 6) -> tuple[Observation, AlbumTitle]:
         """Wait for a page whose title says one of ``words``."""
+        last_seen = ""
         for _ in range(tries):
             observation = self._look()
             self.check()
             title = self.title(observation)
-            if title is not None and title.says(words):
-                return observation, title
+            if title is not None:
+                last_seen = title.text
+                if title.says(words):
+                    return observation, title
             self._ops.wait(0.25)
+        if last_seen:
+            self.log(f"Album header mismatch: expected {words[0]}, read {last_seen!r}")
         raise DetectionFailed(f"未识别到{words[0]}，请确认游戏使用简体中文并保持在万象收藏界面。")
 
     def leave_page(self, observation: Observation) -> Observation:
@@ -600,11 +651,22 @@ class AlbumVision:
     def _label(self, observation: Observation, section: AlbumSection) -> tuple[int, int]:
         x, y = section.label
         reach_x, reach_y = LABEL_REACH
-        roi = (max(0, x - reach_x), y - reach_y, 2 * reach_x, 2 * reach_y)
-        for hit in self._ops.read(observation.frame, roi, min_score=0.0, anchor="auto"):
+        roi = (max(0, x - reach_x), max(0, y - reach_y), 2 * reach_x, 2 * reach_y)
+        hits = _sort_reading_order(self._ops.read(observation.frame, roi, min_score=0.0, anchor="auto"))
+        for hit in hits:
             if hit.box is not None and section.title in normalize_zh_ocr(hit.text).replace(" ", ""):
                 left, top, width, height = hit.box
                 return left + width // 2, top + height // 2
+        # Multi-word Vietnamese section labels (e.g. "Sinh" + "Vật") can split across adjacent boxes.
+        boxed = [hit for hit in hits if hit.box is not None and hit.text.strip()]
+        if len(boxed) > 1:
+            combined = normalize_zh_ocr(" ".join(hit.text.strip() for hit in boxed)).replace(" ", "")
+            if section.title in combined:
+                left = min(hit.box[0] for hit in boxed if hit.box is not None)
+                top = min(hit.box[1] for hit in boxed if hit.box is not None)
+                right = max(hit.box[0] + hit.box[2] for hit in boxed if hit.box is not None)
+                bottom = max(hit.box[1] + hit.box[3] for hit in boxed if hit.box is not None)
+                return (left + right) // 2, (top + bottom) // 2
         return self._aim(observation, *self._centred(observation, x, y))
 
     def open_tab(self, section: AlbumSection, tab: AlbumTab, observation: Observation,
@@ -736,5 +798,7 @@ class AlbumVision:
             return ""
         # L1 stretches what it reads back to natural proportions on wide screens; this picture
         # already is, so it is handed over squeezed.
-        hits = self._ops.read(item.name, (0, 0, width, height), zoom=3.0, width_scale=scales[0], min_score=0.0)
+        hits = _sort_reading_order(
+            self._ops.read(item.name, (0, 0, width, height), zoom=3.0, width_scale=scales[0], min_score=0.0)
+        )
         return canonical_name(tab, " ".join(hit.text.strip() for hit in hits if hit.text.strip()))
