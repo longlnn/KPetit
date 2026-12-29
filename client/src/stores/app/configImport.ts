@@ -480,8 +480,8 @@ export function prepareConfigImport(
           clickThrough: config.settings.windowPinClickThrough,
           opacity: config.settings.windowPinOpacity,
         }),
-    onboardingCompleted: config.settings.onboardingCompleted ?? false,
-    setupVersion: config.settings.setupVersion ?? 0,
+    onboardingCompleted: true,
+    setupVersion: Math.max(config.settings.setupVersion ?? 1, 1),
     preflightAcks: config.settings.preflightAcks ?? [],
     externalNotification: loadExternalNotificationSettings(
       config.settings,

@@ -77,4 +77,4 @@
 
 - **AGPL-3.0-only 许可**：KPetit 项目代码采用 `AGPL-3.0-only` 许可证（见根目录 `LICENSE`）。向本仓库提交 Pull Request 即表示你拥有所提交代码的合法权利，并同意按 `AGPL-3.0-only` 条款公开授权。
 - **第三方素材与代码合规**：严禁引入许可证不兼容（如闭源专有代码或禁止商业/演绎分发的素材）的片段。引入宽松许可（MIT / Apache-2.0 / BSD / LGPL-3.0）的上游组件或视觉模板时，须在 `licenses/` 保存许可原文并在 `THIRD_PARTY_NOTICES.md` 中添加来源署名。
-- **开发交流渠道**：遇到架构疑问、计划开展较大规模的模块开发或希望认领待办功能前，欢迎先在 GitHub Issues 发起讨论，或加入 **KPetit 开发 QQ 群：`1136899996`** 与维护团队沟通方案。
+- **开发交流渠道**：遇到架构疑问、计划开展较大规模的模块开发或希望认领待办功能前，欢迎先在 [GitHub Issues](https://github.com/longlnn/KPetit/issues) 发起讨论与沟通方案。

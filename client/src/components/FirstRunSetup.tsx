@@ -474,12 +474,6 @@ export function FirstRunSetup() {
                       <span>{t('firstRun.githubRepo', 'GitHub 官方仓库')}</span>
                       <ArrowUpRight className="w-3.5 h-3.5" />
                     </button>
-                    <span className="text-text-secondary font-medium tabular-nums">
-                      {t(
-                        'firstRun.qqGroup',
-                        '官方 QQ 群：1131051992 / 1139251633 / 1129074063 / 1140330401 / 633120135',
-                      )}
-                    </span>
                   </div>
                 </div>
               </>

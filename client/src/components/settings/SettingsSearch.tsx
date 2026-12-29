@@ -127,7 +127,7 @@ function buildIndex(pages: TocItem[], t: (key: string) => string, inSeason: bool
       if (key === 'notification.addDestination') {
         for (const channel of availableChannels(t, desktop, windows)) aliases.push(channel.label, ...channel.aliases);
       }
-      if (key === 'notification.qqFormat') aliases.push('QQ Markdown');
+      if (key === 'notification.qqFormat') aliases.push('Markdown');
       if (key === 'debug.debugOverlayTitle') aliases.push(t('debug.island'), t('settings.fishingOverlayPlacementMode'));
       if (key === 'benchmark.description') aliases.push('benchmark', 'GPU', 'CPU', 'DirectML', '性能测试');
       if (key === 'webserver.enabled') aliases.push(t('webserver.title'));

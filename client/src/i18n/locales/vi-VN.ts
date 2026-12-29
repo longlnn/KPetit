@@ -531,7 +531,7 @@ export default {
     "subscriptions": {
         "empty": "Chưa có lời nhắc mua sắm",
         "title": "Nhắc mua hàng",
-        "hint": "Lời nhắc được kiểm tra khi ứng dụng đang chạy và gửi qua kênh WeChat, QQ Bot hoặc Webhook đã bật. Mặc định là 09:00 ngày mai.",
+        "hint": "Lời nhắc được kiểm tra khi ứng dụng đang chạy và gửi qua các kênh đã bật tự động. Mặc định là 09:00 ngày mai.",
         "itemName": "Tên vật phẩm",
         "itemPlaceholder": "Nhập hoặc tìm vật phẩm",
         "remindAt": "Thời điểm nhắc",
@@ -551,7 +551,7 @@ export default {
         "notificationNoListings": "Hiện chưa có tin đăng nào.",
         "notificationNoStarCodes": "Đã tìm thấy tin đăng nhưng không có mã sao nào.",
         "notificationStarCodes": "Mã sao",
-        "notificationSetupNotice": "Bật thông báo bên ngoài và cấu hình WeChat, QQ Bot, ServerChan Max hoặc Webhook trong Cài đặt thông báo để nhận lời nhắc.",
+        "notificationSetupNotice": "Trong Cài đặt thông báo, hãy bật thông báo bên ngoài và bật Tự động cho ít nhất một kênh khả dụng.",
         "openNotificationSettings": "Mở Cài đặt thông báo"
     },
     "priceSubscriptions": {
@@ -1611,7 +1611,7 @@ export default {
     collapse: 'Thu gọn các bảng phía trên',
     scrollToLogs: 'Xem nhật ký',
     freeOpenSourceNotice:
-      '[Thông báo miễn phí & mã nguồn mở] KPetit hoàn toàn miễn phí, mã nguồn mở và không bao giờ được tác giả bán. Nếu bạn đã trả tiền để có nó, hãy yêu cầu hoàn tiền và báo cáo người bán ngay lập tức! Repo: https://github.com/longlnn/KPetit · Nhóm QQ chính thức: 1131051992 / 1139251633 / 1129074063 / 1140330401 / 633120135',
+      '[Thông báo miễn phí & mã nguồn mở] KPetit hoàn toàn miễn phí, mã nguồn mở và không bao giờ được tác giả bán. Nếu bạn đã trả tiền để có nó, hãy yêu cầu hoàn tiền và báo cáo người bán ngay lập tức! Repo: https://github.com/longlnn/KPetit',
     // Log messages
     messages: {
       // Connection messages
@@ -1686,7 +1686,7 @@ export default {
     freeNoticeTitle: 'Tuyên bố miễn phí & mã nguồn mở',
     freeNoticeBody:
       'KPetit hoàn toàn miễn phí và mã nguồn mở. Tác giả không bao giờ bán phần mềm trên bất kỳ sàn thương mại nào hay qua mã kích hoạt trả phí. Nếu bạn đã trả tiền để có phần mềm này, hãy yêu cầu hoàn tiền và tố cáo người bán ngay lập tức!',
-    freeNoticeChannels: 'Nhóm QQ chính thức: 1131051992 / 1139251633 / 1129074063 / 1140330401 / 633120135 · Kho mã chính thức:',
+    freeNoticeChannels: 'Kho mã chính thức:',
     freeNoticeMirrorNote:
       'Lưu ý: MirrorChyan chỉ là kênh tải tốc độ cao tùy chọn của bên thứ ba. Bản thân KPetit hoàn toàn miễn phí và không liên quan đến bất kỳ người bán lại nào.',
   },
@@ -2780,7 +2780,7 @@ export default {
     freeNoticeBody:
       'KPetit hoàn toàn miễn phí và mã nguồn mở 100%. Tác giả không bao giờ bán phần mềm trên bất kỳ sàn nào hay qua mã kích hoạt trả phí. Nếu bạn đã trả tiền để có phần mềm này, hãy yêu cầu hoàn tiền và tố cáo người bán ngay!',
     freeNoticeChannels:
-      'Kho mã chính thức: https://github.com/longlnn/KPetit · Nhóm QQ chính thức: 1131051992 / 1139251633 / 1129074063 / 1140330401 / 633120135',
+      'Kho mã chính thức: https://github.com/longlnn/KPetit',
     freeNoticeMirrorNote:
       'Lưu ý: MirrorChyan chỉ là máy chủ tải tốc độ cao bên thứ ba tùy chọn. Bản thân KPetit hoàn toàn miễn phí và không liên quan đến bất kỳ người bán lại nào.',
     disclaimerBody:
@@ -2812,7 +2812,7 @@ export default {
     welcomeTitle: 'Chào mừng đến với KPetit',
     welcomeSubtitle: 'Trợ lý tự động hóa & lập kế hoạch cày cuốc trên máy tính cho Petit Planet. Hoàn thành {{count}} bước để bắt đầu.',
     githubRepo: 'Kho GitHub chính thức',
-    qqGroup: 'Nhóm QQ chính thức: 1131051992 / 1139251633 / 1129074063 / 1140330401 / 633120135',
+    qqGroup: 'Kho mã chính thức: https://github.com/longlnn/KPetit',
     agreeContinue: 'Đồng ý & Tiếp tục',
     createQueueTitle: 'Tạo hàng đợi tác vụ đầu tiên',
     recommended: 'Khuyến nghị',

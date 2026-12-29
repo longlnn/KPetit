@@ -337,7 +337,7 @@ export function NotificationSection() {
             {(['plain', 'markdown', 'json'] as const).map(item => (
               <SegmentedButton key={item} active={item === previewFormat}
                 onClick={() => setPreviewFormat(item)}>
-                {item === 'plain' ? t('notification.qqPlain') : item === 'markdown' ? 'QQ Markdown' : 'Webhook JSON'}
+                {item === 'plain' ? t('notification.qqPlain') : item === 'markdown' ? 'Markdown' : 'Webhook JSON'}
               </SegmentedButton>
             ))}
           </div>

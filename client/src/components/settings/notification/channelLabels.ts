@@ -19,7 +19,7 @@ export const channelLabels = {
 
 // Search can resolve labels and aliases without mounting the cards or opening a session.
 export function availableChannels(t: (key: string) => string, desktop: boolean, systemSupported: boolean) {
-  const stored = Object.keys(storedLabels) as (keyof typeof storedLabels)[];
+  const stored = (Object.keys(storedLabels) as (keyof typeof storedLabels)[]).filter(kind => kind !== 'qqBot');
   return [
     ...(desktop && systemSupported ? [{
       kind: 'systemNotification' as const,
@@ -34,13 +34,11 @@ export function availableChannels(t: (key: string) => string, desktop: boolean, 
     ...stored.map(kind => ({
       kind,
       label: t(storedLabels[kind]),
-      aliases: kind === 'qqBot'
-        ? ['BotKey', 'AppID', 'AppSecret']
-        : kind === 'telegram'
-          ? ['Tele', 'TG', 'Bot Token']
-          : kind === 'bark'
-            ? ['Bark', 'iOS', 'APNs', 'Device Key']
-            : [],
+      aliases: kind === 'telegram'
+        ? ['Tele', 'TG', 'Bot Token']
+        : kind === 'bark'
+          ? ['Bark', 'iOS', 'APNs', 'Device Key']
+          : [],
     })),
   ];
 }

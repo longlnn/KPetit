@@ -263,7 +263,7 @@ it('marks the chosen QQ format and shows its experimental preview', () => {
     expect(markup).toMatch(/aria-pressed="true"[^>]*>Markdown</);
     expect(markup).not.toContain('Markdown (β)');
     expect(markup).toContain(i18n.t('notification.qqMarkdownHint'));
-    expect(markup).toContain('QQ Markdown');
+    expect(markup).toContain('>Markdown<');
     expect(markup).toContain('Webhook JSON');
     expect(markup.match(/<pre /g)).toHaveLength(3);
   } finally {

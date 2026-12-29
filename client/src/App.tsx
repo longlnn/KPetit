@@ -11,7 +11,7 @@ import { LoadingScreen } from '@/components/app';
 import { FishingOverlaySyncBridge } from '@/hooks/useFishingOverlaySync';
 import { DebugOverlaySyncBridge } from '@/components/DebugOverlaySyncBridge';
 import { RadiantCatchAurora } from '@/components/RadiantCatchAurora';
-import { SETUP_VERSION, useAppBindings } from '@/hooks/app/useAppBindings';
+import { useAppBindings } from '@/hooks/app/useAppBindings';
 import { useRuntimeMonitors } from '@/hooks/app/useRuntimeMonitors';
 import { useMaaLogListeners } from '@/hooks/app/useMaaLogListeners';
 import { useQqCommands } from '@/hooks/app/useQqCommands';
@@ -38,11 +38,6 @@ const LazyTaskStatsPage = lazy(async () => {
 });
 const LazyAggregatorPage = lazy(async () => ({ default: (await import('@/components/AggregatorPage')).AggregatorRoute }));
 
-const LazyAutoWelcomeDialog = lazy(async () => {
-  const module = await import('@/components/WelcomeDialog');
-  return { default: module.AutoWelcomeDialog };
-});
-
 const LazyInstallConfirmModal = lazy(async () => {
   const module = await import('@/components/InstallConfirmModal');
   return { default: module.InstallConfirmModal };
@@ -51,16 +46,6 @@ const LazyInstallConfirmModal = lazy(async () => {
 const LazyVCRedistModal = lazy(async () => {
   const module = await import('@/components/VCRedistModal');
   return { default: module.VCRedistModal };
-});
-
-const LazyFirstRunSetup = lazy(async () => {
-  const module = await import('@/components/FirstRunSetup');
-  return { default: module.FirstRunSetup };
-});
-
-const LazyOnboardingOverlay = lazy(async () => {
-  const module = await import('@/components/OnboardingOverlay');
-  return { default: module.OnboardingOverlay };
 });
 
 const LazyBadPathModal = lazy(async () => {
@@ -86,8 +71,6 @@ function App() {
     installStatus,
     showAddTaskPanel,
     setShowAddTaskPanel,
-    onboardingCompleted,
-    setupVersion,
     loadingState,
   } = bindings;
   useRuntimeMonitors(bindings);
@@ -171,26 +154,6 @@ function App() {
   // 队列宽度与页边距），因此跨断点缩放时展开态宽度不会跳变，导航名称也不会被截断。
   const globalModals = (
     <>
-      {projectInterface?.welcome && setupVersion >= SETUP_VERSION && (
-        <Suspense
-          fallback={<div className="fixed inset-0 z-50 pointer-events-none" aria-hidden />}
-        >
-          <LazyAutoWelcomeDialog />
-        </Suspense>
-      )}
-
-      {projectInterface && setupVersion < SETUP_VERSION && (
-        <Suspense fallback={<div className="fixed inset-0 z-50 pointer-events-none" aria-hidden />}>
-          <LazyFirstRunSetup />
-        </Suspense>
-      )}
-
-      {projectInterface && setupVersion >= SETUP_VERSION && !onboardingCompleted && (
-        <Suspense fallback={null}>
-          <LazyOnboardingOverlay />
-        </Suspense>
-      )}
-
       {(showInstallConfirmModal || installStatus === 'installing') && (
         <Suspense fallback={null}>
           <LazyInstallConfirmModal />
@@ -221,8 +184,6 @@ function App() {
   const canShowIntegrityBanner =
     !showBadPathModal &&
     !showVCRedistModal &&
-    setupVersion >= SETUP_VERSION &&
-    onboardingCompleted &&
     !showInstallConfirmModal &&
     installStatus !== 'installing';
 

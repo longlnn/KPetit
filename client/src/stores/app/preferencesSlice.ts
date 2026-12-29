@@ -332,11 +332,11 @@ export function createPreferencesSlice(set: AppStore['setState'], get: AppStore[
     autoRunOnLaunch: false,
     setAutoRunOnLaunch: (enabled) => set({ autoRunOnLaunch: enabled }),
 
-    // 新用户引导
-    onboardingCompleted: false,
+    // 新用户引导（KPetit 默认跳过首次启动确认弹窗）
+    onboardingCompleted: true,
     setOnboardingCompleted: (completed) => set({ onboardingCompleted: completed }),
 
-    setupVersion: 0,
+    setupVersion: 1,
     setSetupVersion: (version) => set({ setupVersion: version }),
     preflightAcks: [],
     acknowledgePreflight: (id) =>
