@@ -1,0 +1,7 @@
+{
+  "KPetit_CustomMovement": {
+    "recognition": "DirectHit",
+    "action": "Custom",
+    "custom_action": "kpetit.custom_movement"
+  }
+}

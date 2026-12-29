@@ -1,0 +1,31 @@
+{
+  "name": "light",
+  "bg": {
+    "primary": "#f3ecdc",
+    "secondary": "#fffcf4",
+    "tertiary": "#f6f0e2",
+    "panel": "#efe6d2",
+    "hover": "#4a3b2c0f",
+    "active": "#4a3b2c1a",
+    "switchOff": "#b5a68e",
+    "chrome": "#fbf6ea",
+    "elevated": "#fffcf4",
+    "log": "#faf4e6"
+  },
+  "text": {
+    "primary": "#3f3428",
+    "secondary": "#625342",
+    "tertiary": "#736350",
+    "muted": "#7d6d58"
+  },
+  "border": {
+    "default": "#7a624222",
+    "strong": "#735a383b",
+    "chrome": "#7a624226"
+  },
+  "shadow": {
+    "sm": "0 1px 0 rgb(115 90 56 / 0.12), 0 2px 6px rgb(115 90 56 / 0.06)",
+    "md": "0 2px 0 rgb(115 90 56 / 0.10), 0 10px 26px -6px rgb(92 68 38 / 0.16)",
+    "lg": "0 3px 0 rgb(115 90 56 / 0.12), 0 20px 42px -10px rgb(92 68 38 / 0.22)"
+  }
+}

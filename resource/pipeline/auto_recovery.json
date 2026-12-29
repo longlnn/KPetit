@@ -1,0 +1,7 @@
+{
+  "KPetit_AutoRecovery": {
+    "recognition": "DirectHit",
+    "action": "Custom",
+    "custom_action": "kpetit.auto_recovery"
+  }
+}

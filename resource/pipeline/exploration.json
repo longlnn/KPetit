@@ -1,0 +1,140 @@
+{
+  "KPetit_Exploration": {
+    "action": "Custom",
+    "custom_action": "kpetit.exploration"
+  },
+  "KPetit_Assist_Dialogue": {
+    "action": "Custom",
+    "custom_action": "kpetit.feature_settings",
+    "custom_action_param": {
+      "value": true
+    }
+  },
+  "KPetit_Assist_DialogueChoice": {
+    "action": "Custom",
+    "custom_action": "kpetit.feature_settings",
+    "custom_action_param": {
+      "mode": "first",
+      "skip_npc_menu": true,
+      "blacklist": ""
+    }
+  },
+  "KPetit_Assist_Pickup": {
+    "action": "Custom",
+    "custom_action": "kpetit.feature_settings",
+    "custom_action_param": {
+      "value": false
+    }
+  },
+  "KPetit_Assist_PickupFilter": {
+    "action": "Custom",
+    "custom_action": "kpetit.feature_settings",
+    "custom_action_param": {
+      "mode": "tap",
+      "allow_pick": true,
+      "allow_harvest": false,
+      "allow_snowball": false,
+      "allow_open": false,
+      "blacklist": "",
+      "whitelist": ""
+    }
+  },
+  "KPetit_Assist_Fishing": {
+    "action": "Custom",
+    "custom_action": "kpetit.feature_settings",
+    "custom_action_param": {
+      "value": false
+    }
+  },
+  "KPetit_Assist_AutoEat": {
+    "action": "Custom",
+    "custom_action": "kpetit.feature_settings",
+    "custom_action_param": {
+      "value": false
+    }
+  },
+  "KPetit_Assist_AutoJump": {
+    "action": "Custom",
+    "custom_action": "kpetit.feature_settings",
+    "custom_action_param": {
+      "value": false
+    }
+  },
+  "KPetit_Assist_AutoSprint": {
+    "action": "Custom",
+    "custom_action": "kpetit.feature_settings",
+    "custom_action_param": {
+      "value": false
+    }
+  },
+  "KPetit_Assist_AutoCatch": {
+    "action": "Custom",
+    "custom_action": "kpetit.feature_settings",
+    "custom_action_param": {
+      "value": false
+    }
+  },
+  "KPetit_Assist_AutoBug": {
+    "action": "Custom",
+    "custom_action": "kpetit.feature_settings",
+    "custom_action_param": {
+      "value": false
+    }
+  },
+  "KPetit_Assist_Rhythm": {
+    "action": "Custom",
+    "custom_action": "kpetit.feature_settings",
+    "custom_action_param": {
+      "value": false
+    }
+  },
+  "KPetit_Assist_Rhythm_Audio": {
+    "action": "Custom",
+    "custom_action": "kpetit.feature_settings",
+    "custom_action_param": {
+      "value": true
+    }
+  },
+  "KPetit_Assist_Cooking": {
+    "action": "Custom",
+    "custom_action": "kpetit.feature_settings",
+    "custom_action_param": {
+      "value": false
+    }
+  },
+  "KPetit_Assist_Crafting": {
+    "action": "Custom",
+    "custom_action": "kpetit.feature_settings",
+    "custom_action_param": {
+      "value": false
+    }
+  },
+  "KPetit_Assist_FertilizerReminder": {
+    "action": "Custom",
+    "custom_action": "kpetit.feature_settings",
+    "custom_action_param": {
+      "value": false
+    }
+  },
+  "KPetit_Assist_Footprints": {
+    "action": "Custom",
+    "custom_action": "kpetit.feature_settings",
+    "custom_action_param": {
+      "value": false
+    }
+  },
+  "KPetit_Assist_Encyclopedia": {
+    "action": "Custom",
+    "custom_action": "kpetit.feature_settings",
+    "custom_action_param": {
+      "value": false
+    }
+  },
+  "KPetit_Assist_HarvestStats": {
+    "action": "Custom",
+    "custom_action": "kpetit.feature_settings",
+    "custom_action_param": {
+      "value": true
+    }
+  }
+}

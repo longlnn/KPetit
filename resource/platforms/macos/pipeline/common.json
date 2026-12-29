@@ -1,0 +1,19 @@
+{
+  "KPetit_ReturnMain": {
+    "action": "Custom",
+    "custom_action": "kpetit.game_key",
+    "custom_action_param": {"key": 27}
+  },
+  "KPetit_StartGame_Enter": {
+    "action": "Custom",
+    "custom_action": "kpetit.click_recognized"
+  },
+  "KPetit_StartGame_UpdateConfirm": {
+    "action": "Custom",
+    "custom_action": "kpetit.click_recognized"
+  },
+  "KPetit_StartGame_Login": {
+    "action": "Custom",
+    "custom_action": "kpetit.click_recognized"
+  }
+}

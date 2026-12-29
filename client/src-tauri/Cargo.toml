@@ -1,0 +1,181 @@
+[workspace]
+members = [
+    ".",
+    "crates/kpetit-app",
+    "crates/kpetit-assets",
+    "crates/kpetit-account",
+    "crates/kpetit-aggregator",
+    "crates/kpetit-config",
+    "crates/kpetit-core",
+    "crates/kpetit-daemon",
+    "crates/kpetit-game-time",
+    "crates/kpetit-island",
+    "crates/kpetit-maa",
+    "crates/kpetit-notification",
+    # Leaf adapters for OS facilities and native SDKs. They do not depend on host policy.
+    "crates/system/credentials",
+    "crates/system/hdr",
+    "crates/system/platform",
+    "crates/system/storage",
+    "crates/kpetit-routes",
+    "crates/kpetit-telemetry",
+    "crates/kpetit-update",
+    "crates/kpetit-web",
+]
+resolver = "2"
+
+[workspace.dependencies]
+kpetit-app = { path = "crates/kpetit-app" }
+kpetit-assets = { path = "crates/kpetit-assets" }
+kpetit-account = { path = "crates/kpetit-account" }
+kpetit-aggregator = { path = "crates/kpetit-aggregator" }
+kpetit-config = { path = "crates/kpetit-config" }
+kpetit-core = { path = "crates/kpetit-core" }
+kpetit-credentials = { path = "crates/system/credentials" }
+kpetit-hdr = { path = "crates/system/hdr" }
+kpetit-game-time = { path = "crates/kpetit-game-time" }
+kpetit-island = { path = "crates/kpetit-island" }
+kpetit-maa = { path = "crates/kpetit-maa" }
+kpetit-notification = { path = "crates/kpetit-notification" }
+kpetit-platform = { path = "crates/system/platform" }
+kpetit-routes = { path = "crates/kpetit-routes" }
+kpetit-storage = { path = "crates/system/storage" }
+kpetit-telemetry = { path = "crates/kpetit-telemetry" }
+kpetit-update = { path = "crates/kpetit-update" }
+kpetit-web = { path = "crates/kpetit-web" }
+
+axum = "0.7"
+base64 = "0.22"
+chrono = "0.4"
+clap = { version = "4", features = ["derive"] }
+flate2 = "1"
+futures-util = "0.3"
+libc = "0.2.180"
+log = "0.4"
+maa-framework = { version = "1.22.0", features = ["dynamic"] }
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+regex = "1.10"
+reqwest = "0.12"
+ring = "0.17.14"
+semver = "1.0"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+shell-words = "1.1.1"
+sysinfo = "0.32"
+tokio = "1"
+urlencoding = "2.1"
+windows = "0.61.3"
+winsafe = "0.0.28"
+zip = "7.2.0"
+
+[workspace.package]
+version = "2.7.1-kpetit.36"
+
+[package]
+name = "mxu"
+version.workspace = true
+description = "KPetit desktop client for Petit Planet automation, based on MXU"
+authors = ["KPetit contributors"]
+edition = "2021"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[lib]
+# The `_lib` suffix may seem redundant but it is necessary
+# to make the lib name unique and wouldn't conflict with the bin name.
+# This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
+name = "mxu_lib"
+# Desktop Windows only links the binary against mxu_lib; skip unused mobile staticlib/cdylib outputs.
+crate-type = ["rlib"]
+
+[features]
+island-replay = ["kpetit-island/island-replay", "kpetit-maa/island-replay"]
+
+[[example]]
+name = "island_baseline"
+required-features = ["island-replay"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = ["codegen"] }
+
+[dependencies]
+chrono.workspace = true
+kpetit-assets.workspace = true
+kpetit-app.workspace = true
+kpetit-account.workspace = true
+kpetit-config.workspace = true
+kpetit-game-time.workspace = true
+kpetit-maa.workspace = true
+kpetit-notification.workspace = true
+kpetit-platform.workspace = true
+kpetit-routes.workspace = true
+kpetit-storage.workspace = true
+kpetit-telemetry.workspace = true
+kpetit-update.workspace = true
+kpetit-web.workspace = true
+base64.workspace = true
+qrcode.workspace = true
+kpetit-aggregator.workspace = true
+kpetit-core.workspace = true
+# 2.11.4+ requires tauri-runtime-wry with the undecorated resize GDI leak fixed.
+tauri = { version = "2.11.4", features = ["image-png", "image-ico", "tray-icon", "macos-private-api"] }
+tauri-plugin-opener = "2"
+tauri-plugin-fs = "2"
+tauri-plugin-dialog = "2"
+# 禁用默认的 cookies 特性，避免插件初始化时在 %LOCALAPPDATA%\org.kpetit.desktop\.cookies
+# 执行磁盘读写而在受限环境（如 Win11 26H2 管理员保护/目录权限异常）下触发 os error 5 启动崩溃；
+# 客户端前端仅用该插件请求无状态的更新与远端资源接口，不依赖持久化 Cookie。
+tauri-plugin-http = { version = "2", default-features = false, features = [
+    "rustls-tls",
+    "http2",
+    "charset",
+    "macos-system-configuration",
+] }
+tauri-plugin-log = "2"
+tauri-plugin-process = "2"
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-autostart = "2"
+tokio = { workspace = true, features = ["time"] }
+log.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+semver.workspace = true
+tempfile = "3"
+reqwest = { workspace = true, features = ["json"] }
+
+# Windows 透明窗口缩放时，draw_surface 需要整帧填充背景以保留 Mica。
+# 让编译器优化这个像素循环，应用本身仍按 dev 配置调试。
+[profile.dev.package.tauri-runtime-wry]
+opt-level = 2
+
+[profile.release]
+# 保留行号级调试信息供崩溃回溯，避免完整 DWARF/PDB 符号显著拖慢发布编译与链接
+debug = "line-tables-only"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gdk = "0.18"
+gtk = "0.18"
+gdkwayland-sys = "0.18"
+wayland-client = { version = "0.31.15", features = ["system"] }
+wayland-protocols = { version = "0.32.13", features = ["client", "staging"] }
+wayland-protocols-plasma = { version = "0.3.12", features = ["client"] }
+
+[target.'cfg(windows)'.dependencies]
+kpetit-island.workspace = true
+windows-version = "0.1.7"
+windows = { workspace = true, features = ["UI_Notifications", "Data_Xml_Dom", "Win32_System_WinRT", "Win32_System_Threading", "Win32_Foundation",
+    "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi", "Win32_UI_HiDpi",
+] }
+winreg = "0.55.0"
+sha2.workspace = true
+webview2-com = "0.38.2"
+reqwest = { workspace = true, features = ["blocking"] }
+winsafe = { workspace = true, features = [
+    "advapi",
+    "kernel",
+    "shell",
+    "gui",
+    "gdi",
+    "user"
+] }

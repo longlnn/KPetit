@@ -1,0 +1,1 @@
+"""KPetit custom recognition modules."""

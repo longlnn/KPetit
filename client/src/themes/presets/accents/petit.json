@@ -1,0 +1,25 @@
+{
+  "name": "petit",
+  "label": {
+    "zh-CN": "星布谷地",
+    "zh-TW": "星布谷地",
+    "en-US": "Petit Planet",
+    "ja-JP": "プチプラネット",
+    "ko-KR": "쁘띠플래닛",
+    "vi-VN": "Petit Planet"
+  },
+  "default": "#2b8a78",
+  "hover": "#217363",
+  "cta": "#f0c048",
+  "ctaHover": "#e4b234",
+  "secondary": "#e4b038",
+  "light": "#e1f4ef",
+  "lightDark": "#1d3834",
+  "dark": {
+    "default": "#66cbb8",
+    "hover": "#82dac9",
+    "cta": "#f2c657",
+    "ctaHover": "#f8d474",
+    "secondary": "#f2c657"
+  }
+}

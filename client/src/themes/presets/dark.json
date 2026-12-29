@@ -1,0 +1,31 @@
+{
+  "name": "dark",
+  "bg": {
+    "primary": "#1a1923",
+    "secondary": "#272534",
+    "tertiary": "#322f42",
+    "panel": "#2e2b3c",
+    "hover": "#f6ecd814",
+    "active": "#f6ecd822",
+    "switchOff": "#6d677f",
+    "chrome": "#211f2c",
+    "elevated": "#272534",
+    "log": "#1e1c28"
+  },
+  "text": {
+    "primary": "#f6f0e2",
+    "secondary": "#d3c8b4",
+    "tertiary": "#b5aa97",
+    "muted": "#a09583"
+  },
+  "border": {
+    "default": "#f5e8cc1a",
+    "strong": "#f5e8cc34",
+    "chrome": "#f5e8cc1e"
+  },
+  "shadow": {
+    "sm": "0 1px 0 rgb(255 245 224 / 0.05) inset, 0 2px 6px rgb(0 0 0 / 0.30)",
+    "md": "0 1px 0 rgb(255 245 224 / 0.06) inset, 0 12px 30px rgb(0 0 0 / 0.48)",
+    "lg": "0 1px 0 rgb(255 245 224 / 0.06) inset, 0 20px 46px rgb(0 0 0 / 0.58)"
+  }
+}

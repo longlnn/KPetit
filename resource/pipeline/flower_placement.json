@@ -1,0 +1,6 @@
+{
+  "KPetit_FlowerPlacement": {
+    "action": "Custom",
+    "custom_action": "kpetit.flower_placement"
+  }
+}

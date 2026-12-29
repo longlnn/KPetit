@@ -1,0 +1,58 @@
+{
+  "KPetit_Key_Phone": {
+    "action": "Custom",
+    "custom_action": "PressConfiguredKeyAction",
+    "custom_action_param": {
+      "action": "phone",
+      "key": "esc"
+    }
+  },
+  "KPetit_Key_Map": {
+    "action": "Custom",
+    "custom_action": "PressConfiguredKeyAction",
+    "custom_action_param": {
+      "action": "map",
+      "key": "m"
+    }
+  },
+  "KPetit_Key_Backpack": {
+    "action": "Custom",
+    "custom_action": "PressConfiguredKeyAction",
+    "custom_action_param": {
+      "action": "backpack",
+      "key": "e"
+    }
+  },
+  "KPetit_Key_Menu": {
+    "action": "Custom",
+    "custom_action": "PressConfiguredKeyAction",
+    "custom_action_param": {
+      "action": "menu",
+      "key": "escape"
+    }
+  },
+  "KPetit_Key_Interact": {
+    "action": "Custom",
+    "custom_action": "PressConfiguredKeyAction",
+    "custom_action_param": {
+      "action": "interact",
+      "key": "f"
+    }
+  },
+  "KPetit_Key_Jump": {
+    "action": "Custom",
+    "custom_action": "PressConfiguredKeyAction",
+    "custom_action_param": {
+      "action": "jump",
+      "key": "space"
+    }
+  },
+  "KPetit_Key_Skip": {
+    "action": "Custom",
+    "custom_action": "PressConfiguredKeyAction",
+    "custom_action_param": {
+      "action": "skip",
+      "key": "f"
+    }
+  }
+}

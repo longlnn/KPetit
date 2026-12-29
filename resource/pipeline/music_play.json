@@ -1,0 +1,6 @@
+{
+  "KPetit_MusicPlay": {
+    "action": "Custom",
+    "custom_action": "kpetit.music_play"
+  }
+}
