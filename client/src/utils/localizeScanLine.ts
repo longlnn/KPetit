@@ -10,7 +10,7 @@ const TAB_VI: Readonly<Record<string, string>> = {
   服装: 'Trang phục',
   杂物: 'Tạp hóa',
   水生: 'Thủy sinh',
-  陆地: 'Trên cạn',
+  陆地: 'Đất liền',
   海岸: 'Bờ biển',
   作物: 'Cây trồng',
   花: 'Hoa',

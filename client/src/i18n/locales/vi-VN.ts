@@ -914,7 +914,7 @@ export default {
     gameLanguageRequired: "Game cần tiếng Trung giản thể",
     gameLanguageChineseText: "Nhận diện chữ Trung",
     gameLanguageChineseTextHint: "Tính năng đọc chữ Trung trong game. Chưa kiểm thử với các ngôn ngữ khác.",
-    albumGameLanguageInstructions: "Đổi ngôn ngữ game sang tiếng Trung giản thể, mở trang chính Bộ Sưu Tập và giữ nhóm mặc định.",
+    albumGameLanguageInstructions: "Mở trang chính Bộ Sưu Tập trong game và giữ nhóm mặc định.",
     retry: "Thử lại",
     more: "Thêm",
     backToTasks: "Quay lại danh sách tác vụ",
