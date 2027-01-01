@@ -85,8 +85,8 @@ CREATURE_TABS = frozenset({"fish", "land", "star"})
 SUBPAGE_WORDS = ("杂物", *dict.fromkeys(word for section in ALBUM_SECTIONS for word in section.words))
 
 HOME = "万象收藏"
-HOME_ROI = (48, 0, 360, 82)
-TITLE_ROI = (48, 0, 560, 78)
+HOME_ROI = (65, 0, 360, 82)
+TITLE_ROI = (65, 0, 560, 78)
 TITLE_PICTURE = (10, 10, 320, 58)  # compared between pictures to notice a page change
 BACK_FROM_RIGHT, TOP_BUTTON_Y = 58, 40
 LABEL_REACH = (140, 75)  # half the area searched around a section's label

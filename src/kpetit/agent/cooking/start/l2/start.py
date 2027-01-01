@@ -138,7 +138,10 @@ class StartVision:
         hud_roi_fn = getattr(self.vision, "hud_roi", None)
         if not isinstance(frame, np.ndarray) or frame.ndim != 3 or not callable(hud_roi_fn):
             return None
-        rx, ry, rw, rh = hud_roi_fn(COOK_START_BTN_ROI, vertical_anchors=(720,))
+        roi_val = hud_roi_fn(COOK_START_BTN_ROI, vertical_anchors=(720,))
+        if not isinstance(roi_val, tuple) or len(roi_val) != 4:
+            return None
+        rx, ry, rw, rh = roi_val
         rx = max(0, rx - 30)
         rw = min(frame.shape[1] - rx, rw + 40)
         if frame.shape[0] < ry + rh or rw < 40 or rh < 24:
