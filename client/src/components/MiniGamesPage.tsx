@@ -111,7 +111,8 @@ export function MiniGamesPage({ open = true, initialTab }: MiniGamesPageProps) {
   );
 
   return (
-    <PageFrame scrollKey={activeTab} className={clsx(!open && 'hidden')}>
+    <div className={open ? 'flex flex-col min-h-0 flex-1' : 'hidden'}>
+      <PageFrame scrollKey={activeTab}>
       <PageHeader
         title={title}
         navigation={
@@ -162,6 +163,7 @@ export function MiniGamesPage({ open = true, initialTab }: MiniGamesPageProps) {
           <StoryAuctionPanel variant="inline" />
         )}
       </div>
-    </PageFrame>
+      </PageFrame>
+    </div>
   );
 }

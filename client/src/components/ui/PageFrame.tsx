@@ -7,16 +7,34 @@ type PageFrameProps = ComponentPropsWithoutRef<'section'> & {
   as?: 'div' | 'section';
   split?: boolean;
   scrollKey?: string;
+  frameClassName?: string;
 };
 
 /** A single scroll surface by default. Split views keep independent pane scroll positions. */
-export function PageFrame({ as: Root = 'div', split, scrollKey, className, onScroll, ...props }: PageFrameProps) {
+export function PageFrame({
+  as: Root = 'div',
+  split,
+  scrollKey,
+  frameClassName,
+  hidden,
+  className,
+  onScroll,
+  ...props
+}: PageFrameProps) {
   const resetScroll = useCallback((frame: HTMLElement | null) => {
     if (scrollKey !== undefined && frame) frame.scrollTop = 0;
   }, [scrollKey]);
 
   if (split) {
-    return <Root ref={resetScroll} onScroll={onScroll} className={clsx('mp-page mp-page-split', className)} {...props} />;
+    return (
+      <Root
+        ref={resetScroll}
+        hidden={hidden}
+        onScroll={onScroll}
+        className={clsx('mp-page mp-page-split', className)}
+        {...props}
+      />
+    );
   }
 
   return (
@@ -24,6 +42,7 @@ export function PageFrame({ as: Root = 'div', split, scrollKey, className, onScr
       as={Root}
       ref={resetScroll}
       onScroll={onScroll}
+      frameClassName={clsx(hidden ? 'hidden' : 'flex-1', frameClassName)}
       className={clsx('mp-page', className)}
       {...props}
     />
