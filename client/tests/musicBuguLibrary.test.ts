@@ -16,9 +16,11 @@ import {
   BuguSheetError,
   buguKeyToMidi,
   loadBuguCatalog,
+  mergeVietnamLibrary,
   parseBuguCatalog,
   parseBuguSheet,
 } from '@/utils/music/buguLibrary';
+import { VIETNAM_SONGS } from '@/utils/music/vietnamLibrary';
 
 const rawSong = {
   id: '  twinkle  ',
@@ -343,5 +345,45 @@ describe('Bugu sheet C4 anchor lock (no-A-key regression)', () => {
       ['doHigh'],
     ]);
     expect(plan!.foldedCount).toBe(0);
+  });
+});
+
+describe('Bundled Vietnamese music catalog', () => {
+  it('contains valid, unique V-Pop and OST songs across recorder, guitar, and music_tiles', async () => {
+    const { buildTilePlan } = await import('@/utils/music/tileMapping');
+    expect(VIETNAM_SONGS.length).toBeGreaterThanOrEqual(20);
+    const ids = new Set<string>();
+    const instruments = new Set<string>();
+    for (const song of VIETNAM_SONGS) {
+      expect(ids.has(song.id), `duplicate id ${song.id}`).toBe(false);
+      ids.add(song.id);
+      expect(song.source).toBe('vietnam');
+      expect(song.bpm).toBeGreaterThanOrEqual(20);
+      expect(song.bpm).toBeLessThanOrEqual(400);
+      instruments.add(song.instrument);
+      const parsed = parseBuguSheet(song.sheet, song.bpm);
+      expect(parsed.notes.length, `empty notes for ${song.id}`).toBeGreaterThan(0);
+      const plan = buildTilePlan(parsed.notes, { anchorMidi: 60 });
+      expect(plan, `null tile plan for ${song.id}`).not.toBeNull();
+      expect(plan!.foldedCount, `unexpected octave fold for ${song.id}`).toBe(0);
+    }
+    expect(instruments.has('recorder')).toBe(true);
+    expect(instruments.has('guitar')).toBe(true);
+    expect(instruments.has('music_tiles')).toBe(true);
+  });
+
+  it('merges bundled Vietnamese songs with remote catalog and deduplicates by id', () => {
+    const remote = parseBuguCatalog({ songs: [rawSong] }).songs;
+    const viFirst = mergeVietnamLibrary(remote, true);
+    expect(viFirst[0].source).toBe('vietnam');
+    expect(viFirst.at(-1)?.id).toBe('twinkle');
+    expect(viFirst.length).toBe(VIETNAM_SONGS.length + 1);
+
+    const remoteFirst = mergeVietnamLibrary(remote, false);
+    expect(remoteFirst[0].id).toBe('twinkle');
+    expect(remoteFirst.at(-1)?.source).toBe('vietnam');
+
+    const withDup = mergeVietnamLibrary([VIETNAM_SONGS[0], ...remote], true);
+    expect(withDup.length).toBe(VIETNAM_SONGS.length + 1);
   });
 });

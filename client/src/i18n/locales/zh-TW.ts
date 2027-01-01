@@ -5303,6 +5303,7 @@ export default {
       "source": "來源",
       "allSources": "全部來源",
       "sourceNames": {
+        "vietnam": "越南音樂",
         "builtin": "內建精選",
         "community": "社群投稿"
       },
@@ -5315,6 +5316,8 @@ export default {
       },
       "count": "{{shown}} / {{total}} 首",
       "loading": "正在讀取布谷小調曲庫…",
+      "loadingOnline": "正在同步布谷小調線上曲庫…（內建越南曲庫已就緒）",
+      "offlineFallback": "內建越南曲庫仍可離線使用。",
       "retry": "重新載入",
       "empty": "找不到符合條件的曲譜",
       "clearFilters": "清除搜尋與篩選",

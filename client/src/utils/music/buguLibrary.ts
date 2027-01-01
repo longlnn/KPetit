@@ -2,12 +2,13 @@ import { invoke } from '@tauri-apps/api/core';
 import { apiGet } from '@/utils/backendApi';
 import { isTauri } from '@/utils/paths';
 import type { NoteEvent } from './types';
+import { VIETNAM_SONGS } from './vietnamLibrary';
 
 /** 公开曲库的网页入口，用于在导入面板中提供出处链接。 */
 export const BUGU_LIBRARY_SITE_URL = 'https://bugu-tunes.yixiaojiu.top/';
 
 export type BuguInstrument = 'recorder' | 'guitar' | 'music_tiles';
-export type BuguSongSource = 'builtin' | 'community';
+export type BuguSongSource = 'builtin' | 'community' | 'vietnam';
 
 export interface BuguSong {
   id: string;
@@ -88,7 +89,10 @@ function parseSong(raw: unknown): BuguSong | null {
   const difficulty = raw.difficulty === 1 || raw.difficulty === 2 || raw.difficulty === 3
     ? raw.difficulty
     : undefined;
-  const source = raw.source === 'builtin' || raw.source === 'community' ? raw.source : undefined;
+  const source =
+    raw.source === 'builtin' || raw.source === 'community' || raw.source === 'vietnam'
+      ? raw.source
+      : undefined;
   const song: BuguSong = {
     id, title, sheet, bpm, instrument,
     tags: Array.isArray(raw.tags)
@@ -132,6 +136,24 @@ export async function loadBuguCatalog(): Promise<BuguCatalog> {
     throw new BuguLibraryError('requestFailed', error instanceof Error ? error.message : String(error));
   }
   return parseBuguCatalog(payload);
+}
+
+/** Gộp kho nhạc Việt Nam tích hợp sẵn cùng danh sách Bugu Tunes trực tuyến, khử trùng theo id. */
+export function mergeVietnamLibrary(
+  remoteSongs: readonly BuguSong[],
+  prioritizeVietnam = false,
+): BuguSong[] {
+  const ordered = prioritizeVietnam
+    ? [...VIETNAM_SONGS, ...remoteSongs]
+    : [...remoteSongs, ...VIETNAM_SONGS];
+  const seen = new Set<string>();
+  const merged: BuguSong[] = [];
+  for (const song of ordered) {
+    if (seen.has(song.id)) continue;
+    seen.add(song.id);
+    merged.push(song);
+  }
+  return merged;
 }
 
 export interface BuguSheet {

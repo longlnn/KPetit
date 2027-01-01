@@ -5335,6 +5335,7 @@ export default {
       "source": "출처",
       "allSources": "모든 출처",
       "sourceNames": {
+        "vietnam": "베트남 음악",
         "builtin": "기본 수록",
         "community": "커뮤니티"
       },
@@ -5347,6 +5348,8 @@ export default {
       },
       "count": "{{total}}곡 중 {{shown}}곡",
       "loading": "Bugu Tunes 라이브러리를 불러오는 중…",
+      "loadingOnline": "온라인 Bugu Tunes 곡을 불러오는 중… (내장 베트남 곡은 바로 사용할 수 있습니다)",
+      "offlineFallback": "내장 베트남 곡은 오프라인에서도 사용할 수 있습니다.",
       "retry": "다시 불러오기",
       "empty": "조건에 맞는 곡이 없습니다",
       "clearFilters": "검색 및 필터 지우기",

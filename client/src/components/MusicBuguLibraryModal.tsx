@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import clsx from 'clsx';
 import {
   BookOpen,
   ChevronRight,
@@ -8,6 +9,7 @@ import {
   Guitar,
   LayoutGrid,
   Loader2,
+  Music2,
   RefreshCw,
   Search,
   Sparkles,
@@ -19,6 +21,7 @@ import {
   BuguLibraryError,
   BuguSheetError,
   loadBuguCatalog,
+  mergeVietnamLibrary,
   parseBuguSheet,
   type BuguCatalog,
   type BuguInstrument,
@@ -39,12 +42,12 @@ export interface MusicBuguLibraryModalProps {
 }
 
 /**
- * 布谷小调公开曲库的选谱弹窗。
+ * 布谷小调公开曲库与内置越南曲库的选谱弹窗。
  *
- * 目录只通过本机后端读取；选中的顺序谱在本地解析，不会把任何音频或曲谱内容上传。
+ * 目录只通过本机后端读取；内置越南曲库离线可用；选中的曲谱均在本地解析，不上传音频或曲谱。
  */
 export function MusicBuguLibraryModal({ open, onClose, onSelect }: MusicBuguLibraryModalProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [catalog, setCatalog] = useState<BuguCatalog | null>(null);
   const [status, setStatus] = useState<LoadStatus>('idle');
   const [loadError, setLoadError] = useState<BuguLibraryError['code'] | null>(null);
@@ -88,17 +91,35 @@ export function MusicBuguLibraryModal({ open, onClose, onSelect }: MusicBuguLibr
     setSelectionError(null);
   }, [open]);
 
-  const songs = catalog?.songs ?? [];
-  const hasMultipleSources = useMemo(() => {
-    let hasBuiltin = false;
-    let hasCommunity = false;
+  const prioritizeVietnam = i18n.language.toLowerCase().startsWith('vi');
+  const songs = useMemo(
+    () => mergeVietnamLibrary(catalog?.songs ?? [], prioritizeVietnam),
+    [catalog, prioritizeVietnam],
+  );
+  const sourceCounts = useMemo(() => {
+    const counts = { all: songs.length, vietnam: 0, builtin: 0, community: 0 };
     for (const song of songs) {
-      if (song.source === 'builtin') hasBuiltin = true;
-      else if (song.source === 'community') hasCommunity = true;
-      if (hasBuiltin && hasCommunity) return true;
+      if (song.source === 'vietnam') counts.vietnam += 1;
+      else if (song.source === 'builtin') counts.builtin += 1;
+      else if (song.source === 'community') counts.community += 1;
     }
-    return false;
+    return counts;
   }, [songs]);
+
+  const sourceTabs = useMemo(() => {
+    const tabs: Array<{ id: SourceFilter; label: string; count: number }> = [
+      { id: 'all', label: t('music.library.allSources'), count: sourceCounts.all },
+      { id: 'vietnam', label: t('music.library.sourceNames.vietnam'), count: sourceCounts.vietnam },
+    ];
+    if (sourceCounts.builtin > 0) {
+      tabs.push({ id: 'builtin', label: t('music.library.sourceNames.builtin'), count: sourceCounts.builtin });
+    }
+    if (sourceCounts.community > 0) {
+      tabs.push({ id: 'community', label: t('music.library.sourceNames.community'), count: sourceCounts.community });
+    }
+    return tabs;
+  }, [sourceCounts, t]);
+
   const visibleSongs = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase();
     return songs.filter((song) => {
@@ -195,22 +216,6 @@ export function MusicBuguLibraryModal({ open, onClose, onSelect }: MusicBuguLibr
             <option value="music_tiles">{t('music.autoPlay.instrumentNames.music_tiles')}</option>
           </select>
         </label>
-        {hasMultipleSources && (
-          <label className="flex items-center gap-1.5 text-caption text-text-secondary">
-            <span className="sr-only">{t('music.library.source')}</span>
-            <select
-              aria-label={t('music.library.source')}
-              value={source}
-              onChange={(event) => setSource(event.target.value as SourceFilter)}
-              className="h-9 rounded-lg border border-border bg-bg-primary px-2 text-caption text-text-primary focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/30"
-              data-testid="music-bugu-source-filter"
-            >
-              <option value="all">{t('music.library.allSources')}</option>
-              <option value="builtin">{t('music.library.sourceNames.builtin')}</option>
-              <option value="community">{t('music.library.sourceNames.community')}</option>
-            </select>
-          </label>
-        )}
         <label className="flex items-center gap-1.5 text-caption text-text-secondary">
           <span className="sr-only">{t('music.library.difficulty')}</span>
           <select
@@ -228,6 +233,42 @@ export function MusicBuguLibraryModal({ open, onClose, onSelect }: MusicBuguLibr
         </label>
       </div>
 
+      <div
+        className="flex flex-wrap items-center gap-1.5"
+        role="tablist"
+        aria-label={t('music.library.source')}
+        data-testid="music-bugu-source-filter"
+      >
+        {sourceTabs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={source === tab.id}
+            onClick={() => setSource(tab.id)}
+            className={clsx(
+              'inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-caption font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+              source === tab.id
+                ? 'border-accent bg-accent text-on-accent'
+                : 'border-border bg-bg-primary text-text-secondary hover:border-accent/45 hover:text-text-primary',
+            )}
+            data-testid={`music-bugu-source-${tab.id}`}
+          >
+            {tab.id === 'vietnam' && <Music2 className="h-3 w-3" aria-hidden="true" />}
+            {tab.id === 'builtin' && <Sparkles className="h-3 w-3" aria-hidden="true" />}
+            <span>{tab.label}</span>
+            <span
+              className={clsx(
+                'rounded-full px-1.5 py-0.5 text-micro leading-none tabular-nums',
+                source === tab.id ? 'bg-on-accent/20 text-on-accent' : 'bg-bg-elevated text-text-muted',
+              )}
+            >
+              {tab.count}
+            </span>
+          </button>
+        ))}
+      </div>
+
       {selectionError && (
         <div
           role="alert"
@@ -241,137 +282,142 @@ export function MusicBuguLibraryModal({ open, onClose, onSelect }: MusicBuguLibr
       {status === 'loading' && (
         <div
           role="status"
-          className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-bg-primary/40 px-4 py-10 text-center text-caption text-text-secondary"
+          className="flex items-center gap-2 rounded-lg border border-accent/25 bg-accent/[0.06] px-3 py-2 text-caption text-text-secondary"
           data-testid="music-bugu-loading"
         >
-          <Loader2 className="h-5 w-5 animate-spin text-accent" aria-hidden="true" />
-          {t('music.library.loading')}
+          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-accent" aria-hidden="true" />
+          <span>{t('music.library.loadingOnline')}</span>
         </div>
       )}
 
       {status === 'error' && (
         <div
           role="alert"
-          className="flex flex-col items-center justify-center gap-3 rounded-xl border border-warning/35 bg-warning/10 px-4 py-8 text-center"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/35 bg-warning/10 px-3 py-2 text-caption text-text-primary"
           data-testid="music-bugu-error"
         >
-          <CircleAlert className="h-5 w-5 text-warning" aria-hidden="true" />
-          <span className="text-caption leading-relaxed text-text-primary">
-            {t(`music.library.loadErrors.${loadError ?? 'requestFailed'}`)}
+          <span className="flex items-center gap-2">
+            <CircleAlert className="h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
+            <span>
+              {t(`music.library.loadErrors.${loadError ?? 'requestFailed'}`)} · {t('music.library.offlineFallback')}
+            </span>
           </span>
           <button
             type="button"
             onClick={() => void fetchCatalog()}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-accent/40 bg-accent/10 px-3 text-caption font-semibold text-text-primary transition-colors hover:bg-accent/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="inline-flex h-7 items-center gap-1 rounded-md border border-accent/40 bg-accent/10 px-2.5 text-caption font-semibold text-text-primary transition-colors hover:bg-accent/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             data-testid="music-bugu-retry"
           >
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            <RefreshCw className="h-3 w-3" aria-hidden="true" />
             {t('music.library.retry')}
           </button>
         </div>
       )}
 
-      {status === 'ready' && (
-        <>
-          <div className="flex flex-wrap items-center justify-between gap-2 text-caption text-text-secondary">
-            <span className="tabular-nums" data-testid="music-bugu-count">
-              {t('music.library.count', { shown: visibleSongs.length, total: songs.length })}
-            </span>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-caption text-text-secondary">
+        <span className="tabular-nums" data-testid="music-bugu-count">
+          {t('music.library.count', { shown: visibleSongs.length, total: songs.length })}
+        </span>
+        <button
+          type="button"
+          onClick={() => void fetchCatalog()}
+          disabled={status === 'loading'}
+          className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-text-secondary transition-colors hover:bg-accent/10 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50"
+        >
+          <RefreshCw className="h-3 w-3" aria-hidden="true" />
+          {t('music.library.retry')}
+        </button>
+      </div>
+
+      {visibleSongs.length === 0 ? (
+        <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-bg-primary/40 px-4 py-8 text-center text-caption text-text-secondary">
+          <span>{t('music.library.empty')}</span>
+          {filtersActive && (
             <button
               type="button"
-              onClick={() => void fetchCatalog()}
-              className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-text-secondary transition-colors hover:bg-accent/10 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              onClick={clearFilters}
+              className="text-caption font-medium text-accent underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
-              <RefreshCw className="h-3 w-3" aria-hidden="true" />
-              {t('music.library.retry')}
+              {t('music.library.clearFilters')}
             </button>
-          </div>
-
-          {visibleSongs.length === 0 ? (
-            <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-bg-primary/40 px-4 py-8 text-center text-caption text-text-secondary">
-              <span>{t('music.library.empty')}</span>
-              {filtersActive && (
-                <button
-                  type="button"
-                  onClick={clearFilters}
-                  className="text-caption font-medium text-accent underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                >
-                  {t('music.library.clearFilters')}
-                </button>
-              )}
-            </div>
-          ) : (
-            <ul className="grid gap-2 md:grid-cols-2" data-testid="music-bugu-list">
-              {visibleSongs.map((song) => (
-                <li key={song.id} className="min-w-0">
-                  <button
-                    type="button"
-                    onClick={() => handleChoose(song)}
-                    aria-label={t('music.library.useAria', { title: song.title })}
-                    className="group flex h-full w-full flex-col gap-2 rounded-xl border border-border bg-bg-primary/50 p-3 text-left transition-colors hover:border-accent/55 hover:bg-accent/[0.05] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                    data-testid={`music-bugu-song-${song.id}`}
-                  >
-                    <span className="flex w-full items-start justify-between gap-2">
-                      <span className="min-w-0 flex-1">
-                        <span className="flex flex-wrap items-center gap-1.5">
-                          <span className="break-words text-body font-semibold leading-snug text-text-primary">
-                            {song.title}
-                          </span>
-                          <span className="inline-flex items-center gap-1 rounded-md border border-accent/25 bg-accent/10 px-1.5 py-0.5 text-micro font-medium text-text-secondary">
-                            {song.instrument === 'guitar' ? (
-                              <Guitar className="h-3 w-3 text-accent" aria-hidden="true" />
-                            ) : song.instrument === 'music_tiles' ? (
-                              <LayoutGrid className="h-3 w-3 text-accent" aria-hidden="true" />
-                            ) : (
-                              <BookOpen className="h-3 w-3 text-accent" aria-hidden="true" />
-                            )}
-                            {t(`music.autoPlay.instrumentNames.${song.instrument}`)}
-                          </span>
-                          {song.source === 'builtin' && (
-                            <span className="inline-flex items-center gap-0.5 rounded-md border border-accent/25 bg-accent/[0.06] px-1.5 py-0.5 text-micro font-medium text-accent">
-                              <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
-                              {t('music.library.sourceNames.builtin')}
-                            </span>
-                          )}
-                          {song.difficulty && (
-                            <span className="inline-flex items-center rounded-md border border-border bg-bg-elevated px-1.5 py-0.5 text-micro font-medium text-text-secondary">
-                              {t(`music.library.difficultyNames.${song.difficulty}`)}
-                            </span>
-                          )}
-                        </span>
-                        {song.subtitle && (
-                          <span className="mt-1 block break-words text-caption leading-relaxed text-text-secondary">
-                            {song.subtitle}
-                          </span>
+          )}
+        </div>
+      ) : (
+        <ul className="grid gap-2 md:grid-cols-2" data-testid="music-bugu-list">
+          {visibleSongs.map((song) => (
+            <li key={song.id} className="min-w-0">
+              <button
+                type="button"
+                onClick={() => handleChoose(song)}
+                aria-label={t('music.library.useAria', { title: song.title })}
+                className="group flex h-full w-full flex-col gap-2 rounded-xl border border-border bg-bg-primary/50 p-3 text-left transition-colors hover:border-accent/55 hover:bg-accent/[0.05] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                data-testid={`music-bugu-song-${song.id}`}
+              >
+                <span className="flex w-full items-start justify-between gap-2">
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      <span className="break-words text-body font-semibold leading-snug text-text-primary">
+                        {song.title}
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-md border border-accent/25 bg-accent/10 px-1.5 py-0.5 text-micro font-medium text-text-secondary">
+                        {song.instrument === 'guitar' ? (
+                          <Guitar className="h-3 w-3 text-accent" aria-hidden="true" />
+                        ) : song.instrument === 'music_tiles' ? (
+                          <LayoutGrid className="h-3 w-3 text-accent" aria-hidden="true" />
+                        ) : (
+                          <BookOpen className="h-3 w-3 text-accent" aria-hidden="true" />
                         )}
+                        {t(`music.autoPlay.instrumentNames.${song.instrument}`)}
                       </span>
-                      <ChevronRight
-                        className="mt-0.5 h-4 w-4 shrink-0 text-text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-accent"
-                        aria-hidden="true"
-                      />
-                    </span>
-                    <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-micro leading-relaxed text-text-secondary">
-                      <span className="font-semibold tabular-nums text-text-primary">
-                        {t('music.library.bpm', { bpm: song.bpm })}
-                      </span>
-                      {song.author && <span>{t('music.library.by', { author: song.author })}</span>}
-                      {song.tags.slice(0, 4).map((tag) => (
-                        <span key={tag} className="rounded bg-bg-elevated px-1.5 py-0.5">
-                          #{tag}
+                      {song.source === 'vietnam' && (
+                        <span className="inline-flex items-center gap-0.5 rounded-md border border-success/35 bg-success/10 px-1.5 py-0.5 text-micro font-semibold text-success">
+                          <Music2 className="h-2.5 w-2.5" aria-hidden="true" />
+                          {t('music.library.sourceNames.vietnam')}
                         </span>
-                      ))}
+                      )}
+                      {song.source === 'builtin' && (
+                        <span className="inline-flex items-center gap-0.5 rounded-md border border-accent/25 bg-accent/[0.06] px-1.5 py-0.5 text-micro font-medium text-accent">
+                          <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
+                          {t('music.library.sourceNames.builtin')}
+                        </span>
+                      )}
+                      {song.difficulty && (
+                        <span className="inline-flex items-center rounded-md border border-border bg-bg-elevated px-1.5 py-0.5 text-micro font-medium text-text-secondary">
+                          {t(`music.library.difficultyNames.${song.difficulty}`)}
+                        </span>
+                      )}
                     </span>
-                    {song.notes && (
-                      <span className="line-clamp-2 break-words text-micro leading-relaxed text-text-secondary">
-                        {song.notes}
+                    {song.subtitle && (
+                      <span className="mt-1 block break-words text-caption leading-relaxed text-text-secondary">
+                        {song.subtitle}
                       </span>
                     )}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
+                  </span>
+                  <ChevronRight
+                    className="mt-0.5 h-4 w-4 shrink-0 text-text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-accent"
+                    aria-hidden="true"
+                  />
+                </span>
+                <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-micro leading-relaxed text-text-secondary">
+                  <span className="font-semibold tabular-nums text-text-primary">
+                    {t('music.library.bpm', { bpm: song.bpm })}
+                  </span>
+                  {song.author && <span>{t('music.library.by', { author: song.author })}</span>}
+                  {song.tags.slice(0, 4).map((tag) => (
+                    <span key={tag} className="rounded bg-bg-elevated px-1.5 py-0.5">
+                      #{tag}
+                    </span>
+                  ))}
+                </span>
+                {song.notes && (
+                  <span className="line-clamp-2 break-words text-micro leading-relaxed text-text-secondary">
+                    {song.notes}
+                  </span>
+                )}
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
     </DialogFrame>
   );
