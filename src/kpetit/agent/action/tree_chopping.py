@@ -27,18 +27,13 @@ import numpy as np
 
 from maa.custom_action import CustomAction
 
-from kpetit.agent.client_events import report_tree_count, tree_task
-from kpetit.agent.client_config import parse_custom_param
 from kpetit.agent import diagnostics
-from kpetit.agent.daily.exploration import PICKUP_LABEL_PICK, DialogueDetector, Exploration, PickupDetector, PickupHit
+from kpetit.agent.action.assist.pickup_prompt import HOLD_SECONDS, PICKUP_LABEL_PICK, PickupDetector, PickupHit
+from kpetit.agent.client_config import parse_custom_param
+from kpetit.agent.client_events import report_tree_count, tree_task
 from kpetit.agent.daily.runtime import Runtime
-from kpetit.agent.ui_overlays import (
-    CENTER_TOAST_ROI,
-    MULTIPLAYER_VITALITY_EXHAUSTED_KEYWORDS,
-    dismiss_blocking_popup as dismiss_fishing_blocking_popup,
-)
-from kpetit.agent.stamina import FoodVision, StaminaService
 from kpetit.agent.game_view import display_profile
+from kpetit.agent.img_types import Frame
 from kpetit.agent.navigation.controller import ForegroundInput, relative_camera
 from kpetit.agent.navigation.line_route import (
     YawSensitivity,
@@ -54,6 +49,8 @@ from kpetit.agent.network_recovery import (
     NetworkStopped,
 )
 from kpetit.agent.registration import agent_action
+from kpetit.agent.shared.dialogue import DialogueDetector
+from kpetit.agent.stamina import FoodVision, StaminaService
 from kpetit.agent.tree_chopping.vision import (
     CANOPY_OCCLUSION_MIN_RATIO,
     CARDINAL_DIRS,
@@ -83,7 +80,11 @@ from kpetit.agent.tree_chopping.vision import (
     resolve_tile_preset,
     rotate_cardinal_dir,
 )
-from kpetit.agent.img_types import Frame
+from kpetit.agent.ui_overlays import (
+    CENTER_TOAST_ROI,
+    MULTIPLAYER_VITALITY_EXHAUSTED_KEYWORDS,
+    dismiss_blocking_popup as dismiss_fishing_blocking_popup,
+)
 from .tree_chopping_controls import (
     ensure_stamina as _ensure_stamina,
     ensure_walk_mode as _ensure_walk_mode,
@@ -836,7 +837,7 @@ def pickup_on_walk_frame(
         return False
     if runtime.stopped or not adapter.foreground() or adapter.generation != generation:
         return False
-    _hold_binding_timed(adapter, "interact", Exploration.PICKUP_HOLD_SECONDS)
+    _hold_binding_timed(adapter, "interact", HOLD_SECONDS)
     runtime.log(f"{log_tag}识别到「拾取」，已长按交互键。", detail=True)
     return True
 

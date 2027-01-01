@@ -35,6 +35,32 @@ wheels = [
 ]
 
 [[package]]
+name = "maaagentbinary"
+version = "1.0.1"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b9/89/6b173d2e151517a8a24c3194bc8783643f49186547ae53c8b635be19d310/MaaAgentBinary-1.0.1-py3-none-any.whl", hash = "sha256:d97bcc9f35b52add199b287932511ecfcddcb83930c6b532d1c7010b432ec8bf", size = 5320174, upload-time = "2024-04-12T13:00:29.505Z" },
+]
+
+[[package]]
+name = "maafw"
+version = "5.14.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "maaagentbinary" },
+    { name = "numpy" },
+    { name = "strenum" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/da/ca/0c0531703ddcdf9b9dab4f922dab11321676b154336891e55e8bc1659813/maafw-5.14.2-py3-none-macosx_13_0_arm64.whl", hash = "sha256:ca3a25a579a792b8bfab54c08d748cdcaee378466ada8bc8929ae4c9c369722b", size = 16598571, upload-time = "2026-09-29T06:21:30.24Z" },
+    { url = "https://files.pythonhosted.org/packages/0c/ab/3e38bbf84d617d60deec0c966d832416c39ea06fe6da4c1d18f7ffc63c9c/maafw-5.14.2-py3-none-macosx_13_0_x86_64.whl", hash = "sha256:97c24cefd3ec516dc5faf0a54bedaa72ba8e8727f9474576430899f3e17f9326", size = 18245477, upload-time = "2026-09-29T06:21:32.88Z" },
+    { url = "https://files.pythonhosted.org/packages/31/4a/7bbc9930a4d5d4ba88a348776575d4d7704a077d54d371d4b96aca9e2935/maafw-5.14.2-py3-none-manylinux2014_aarch64.whl", hash = "sha256:efd527505f2730cbec3f640fa3c261a9c3a375dbff61b139b582f1e43af9b0e8", size = 16742940, upload-time = "2026-09-29T06:21:35.036Z" },
+    { url = "https://files.pythonhosted.org/packages/0c/7e/860cd82f91ac466243b75873e990a5ebc18681eea927979e5fb50f9a1d68/maafw-5.14.2-py3-none-manylinux2014_x86_64.whl", hash = "sha256:88a79252721819601b54d03c4d0dba0e4c0428f281be557c83e127d7f3948952", size = 18682552, upload-time = "2026-09-29T06:21:38.156Z" },
+    { url = "https://files.pythonhosted.org/packages/1c/71/0b83a8c17a9f02b8fc476cbf8eca6c1690f563cd4c4b036f355700dff274/maafw-5.14.2-py3-none-win_amd64.whl", hash = "sha256:3688dcf544a59a8529ceaab60e2c0367974ae496fdaa7c4d620105a98f0edd44", size = 24897514, upload-time = "2026-09-29T06:21:40.579Z" },
+    { url = "https://files.pythonhosted.org/packages/89/fc/c20f1aae5c629bdbfeafbe1c4f73f8c3e29a040ab37e02d1a89eb32f3478/maafw-5.14.2-py3-none-win_arm64.whl", hash = "sha256:c803cd89f25132c81891f1c254325ec5f71e0a5f23a1eb1301904444b355eb3b", size = 24048375, upload-time = "2026-09-29T06:21:43.15Z" },
+]
+
+[[package]]
 name = "kpetit"
 version = "0.1.0"
 source = { editable = "." }
@@ -78,32 +104,6 @@ dev = [
 ]
 models = [{ name = "onnx", specifier = ">=1.16.0,<2" }]
 release = [{ name = "pillow", specifier = ">=11.0.0" }]
-
-[[package]]
-name = "maaagentbinary"
-version = "1.0.1"
-source = { registry = "https://pypi.org/simple" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/b9/89/6b173d2e151517a8a24c3194bc8783643f49186547ae53c8b635be19d310/MaaAgentBinary-1.0.1-py3-none-any.whl", hash = "sha256:d97bcc9f35b52add199b287932511ecfcddcb83930c6b532d1c7010b432ec8bf", size = 5320174, upload-time = "2024-04-12T13:00:29.505Z" },
-]
-
-[[package]]
-name = "maafw"
-version = "5.14.2"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "maaagentbinary" },
-    { name = "numpy" },
-    { name = "strenum" },
-]
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/da/ca/0c0531703ddcdf9b9dab4f922dab11321676b154336891e55e8bc1659813/maafw-5.14.2-py3-none-macosx_13_0_arm64.whl", hash = "sha256:ca3a25a579a792b8bfab54c08d748cdcaee378466ada8bc8929ae4c9c369722b", size = 16598571, upload-time = "2026-09-29T06:21:30.24Z" },
-    { url = "https://files.pythonhosted.org/packages/0c/ab/3e38bbf84d617d60deec0c966d832416c39ea06fe6da4c1d18f7ffc63c9c/maafw-5.14.2-py3-none-macosx_13_0_x86_64.whl", hash = "sha256:97c24cefd3ec516dc5faf0a54bedaa72ba8e8727f9474576430899f3e17f9326", size = 18245477, upload-time = "2026-09-29T06:21:32.88Z" },
-    { url = "https://files.pythonhosted.org/packages/31/4a/7bbc9930a4d5d4ba88a348776575d4d7704a077d54d371d4b96aca9e2935/maafw-5.14.2-py3-none-manylinux2014_aarch64.whl", hash = "sha256:efd527505f2730cbec3f640fa3c261a9c3a375dbff61b139b582f1e43af9b0e8", size = 16742940, upload-time = "2026-09-29T06:21:35.036Z" },
-    { url = "https://files.pythonhosted.org/packages/0c/7e/860cd82f91ac466243b75873e990a5ebc18681eea927979e5fb50f9a1d68/maafw-5.14.2-py3-none-manylinux2014_x86_64.whl", hash = "sha256:88a79252721819601b54d03c4d0dba0e4c0428f281be557c83e127d7f3948952", size = 18682552, upload-time = "2026-09-29T06:21:38.156Z" },
-    { url = "https://files.pythonhosted.org/packages/1c/71/0b83a8c17a9f02b8fc476cbf8eca6c1690f563cd4c4b036f355700dff274/maafw-5.14.2-py3-none-win_amd64.whl", hash = "sha256:3688dcf544a59a8529ceaab60e2c0367974ae496fdaa7c4d620105a98f0edd44", size = 24897514, upload-time = "2026-09-29T06:21:40.579Z" },
-    { url = "https://files.pythonhosted.org/packages/89/fc/c20f1aae5c629bdbfeafbe1c4f73f8c3e29a040ab37e02d1a89eb32f3478/maafw-5.14.2-py3-none-win_arm64.whl", hash = "sha256:c803cd89f25132c81891f1c254325ec5f71e0a5f23a1eb1301904444b355eb3b", size = 24048375, upload-time = "2026-09-29T06:21:43.15Z" },
-]
 
 [[package]]
 name = "ml-dtypes"

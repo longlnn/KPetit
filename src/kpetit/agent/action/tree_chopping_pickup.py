@@ -25,8 +25,8 @@ import numpy as np
 
 from maa.custom_action import CustomAction
 
+from kpetit.agent.action.assist.pickup_prompt import PickupDetector
 from kpetit.agent.client_config import mxu_config, node_action_params
-from kpetit.agent.daily.exploration import PickupDetector
 from kpetit.agent.daily.runtime import Runtime
 from kpetit.agent.game_view import display_profile
 from kpetit.agent.img_types import Frame

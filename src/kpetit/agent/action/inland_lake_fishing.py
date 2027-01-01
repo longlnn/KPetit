@@ -63,7 +63,7 @@ from kpetit.agent.coastal_vision import (
     reacquire_nearby_fish,
     resolve_inland_cast_strategy,
 )
-from kpetit.agent.daily.exploration import DialogueDetector
+from kpetit.agent.shared.dialogue import DialogueDetector
 from kpetit.agent.daily.runtime import Runtime
 from kpetit.agent.fishing_audio import KNOCK_SILENCE_SECONDS, KnockGate, KnockMonitor
 from kpetit.agent.fishing_shared import (

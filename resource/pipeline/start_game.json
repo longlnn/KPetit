@@ -58,7 +58,7 @@
     "any_of": [
       "KPetit_StartGame_Enter", "KPetit_StartGame_Login",
       "KPetit_StartGame_Loading",
-      "KPetit_MainDetected", "KPetit_RewardLayer", "KPetit_StartGame_RestartConfirm"
+      "KPetit_RewardLayer", "KPetit_StartGame_RestartConfirm"
     ],
     "action": "DoNothing"
   },

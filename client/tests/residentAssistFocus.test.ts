@@ -1,8 +1,7 @@
-import { act, createElement, type ReactNode } from 'react';
+import { act, createElement, Fragment, useState, type MouseEvent, type ReactNode } from 'react';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { AccountStatusActions } from '@/components/AccountStatusActions';
-import { ResidentAssistModal } from '@/components/ResidentAssistModal';
+import { ResidentAssistModal } from '@/features/assist/ResidentAssistModal';
 import i18n from '@/i18n';
 import { animateDialog } from '@/utils/dialogMotion';
 import { makeWorkbenchDom, WorkbenchEvent, type WorkbenchElement } from './stubs/workbenchDom';
@@ -22,11 +21,6 @@ vi.mock('@/stores/appStore', () => {
 vi.mock('@/services/explorationService', () => ({
   getExplorationStatusLabel: (status: string) => status,
   useExplorationStore: () => ({ enabled: false, status: 'off', error: '' }),
-}));
-vi.mock('@/stores/accountStateStore', () => ({
-  cropMarketWindowInfo: () => ({ nextLabel: '00:00', countdown: '00:00', label: 'closed' }),
-  nextDailyResetCountdown: () => '00:00',
-  petitServerDayKey: () => 'test-day',
 }));
 
 let dom: ReturnType<typeof makeWorkbenchDom>;
@@ -78,8 +72,20 @@ async function press(key: string, props = {}) {
   return event;
 }
 
-async function open(compact = true, keyboard = true) {
-  await act(async () => root.render(createElement(AccountStatusActions, { compact })));
+/** A button that opens the settings as a dialog */
+function Opener() {
+  const [shown, setShown] = useState(false);
+  return createElement(Fragment, null,
+    createElement('button', {
+      'aria-expanded': shown,
+      // Pointer activation does not always focus the button that the modal should return to.
+      onClick: (event: MouseEvent<HTMLButtonElement>) => { event.currentTarget.focus(); setShown(true); },
+    }),
+    createElement(ResidentAssistModal, { open: shown, onClose: () => setShown(false), hotkeyLabel: 'F9' }));
+}
+
+async function open(keyboard = true) {
+  await act(async () => root.render(createElement(Opener)));
   const trigger = dom.document.body.elements('button').find(el => el.getAttribute('aria-expanded') === 'false')!;
   if (keyboard) {
     trigger.focus();
@@ -90,16 +96,28 @@ async function open(compact = true, keyboard = true) {
   return trigger;
 }
 
-it('hides Chinese game language badges in resident assist dialog', async () => {
+it('shows the game language requirement for an off rhythm switch and notes both auto-claims', async () => {
   await i18n.changeLanguage('en-US');
   await open();
   const dialog = panel()!;
   const badges = dialog.elements('span').filter(el => el.getAttribute('data-game-language'));
-  expect(badges).toHaveLength(0);
+  const orderPreferences = dialog.elements('dialog')[0];
+  const residentBadges = badges.filter(el => !orderPreferences.contains(el));
+  expect(residentBadges.map(el => el.getAttribute('data-game-language')).sort())
+    .toEqual(['chinese-text', 'chinese-text', 'required']);
+  const orderBadge = badges.find(el => orderPreferences.contains(el))!;
+  expect(orderBadge.getAttribute('data-game-language')).toBe('chinese-text');
+  const fishing = orderPreferences.elements('label').find(el => el.contains(orderBadge));
+  expect(fishing?.elements('input')[0]?.getAttribute('aria-describedby'))
+    .toBe(orderBadge.getAttribute('id'));
   const hourly = dialog.elements('input').find(el =>
     el.getAttribute('aria-label') === i18n.t('residentAssist.features.AssistStarOrder.label'));
   expect(hourly).toBeDefined();
   expect(hourly!.getAttribute('aria-describedby')).toBeNull();
+  const rhythm = dialog.elements('input').find(el =>
+    el.getAttribute('aria-label') === i18n.t('residentAssist.features.AssistRhythm.label'));
+  const rhythmNote = badges.find(el => el.getAttribute('data-game-language') === 'required')!;
+  expect(rhythm?.getAttribute('aria-describedby')).toBe(rhythmNote.getAttribute('id'));
 });
 
 it('enters the modal, wraps Tab in both directions and restores the keyboard trigger', async () => {
@@ -126,8 +144,8 @@ it('enters the modal, wraps Tab in both directions and restores the keyboard tri
   expect(animateDialog).toHaveBeenCalledTimes(1);
 });
 
-it.each([true, false])('restores pointer focus on close button and backdrop dismissal (compact=%s)', async compact => {
-  const trigger = await open(compact, false);
+it('restores pointer focus on close button and backdrop dismissal', async () => {
+  const trigger = await open(false);
   expect(panel()!.contains(focus())).toBe(true);
   const close = panel()!.elements('button').find(el => el.getAttribute('aria-label') === i18n.t('residentAssist.closeConfig'))!;
   close.focus();

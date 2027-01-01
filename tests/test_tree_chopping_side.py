@@ -10,11 +10,11 @@ from unittest.mock import patch
 
 import numpy as np
 
-from kpetit.agent.tree_chopping import side as sv
 from kpetit.agent.action import tree_chopping_side as side
+from kpetit.agent.action.assist.pickup_prompt import HOLD_SECONDS, PickupDetector, PickupHit
 from kpetit.agent.action.tree_chopping import TreeChoppingAction, TreeChoppingResult, run_tree_chopping_loop
-from kpetit.agent.daily.exploration import Exploration, PickupDetector, PickupHit
 from kpetit.agent.game_keys import GameKeys
+from kpetit.agent.tree_chopping import side as sv
 from kpetit.agent.tree_chopping.vision import TreeChoppingVision
 
 from .test_tree_chopping import _VirtualTileWorld, _install_swing_recorder
@@ -388,7 +388,7 @@ class SideRouteLoopTests(unittest.TestCase):
                 result = self._run(world, "left", pickup_on_move=enabled, pickup_detector=detector)
             self.assertEqual(result.stop_reason, "route_end", world.logs[-8:])
             _assert_each_spot_chopped_once_facing_up(self, records, spurs)
-            self.assertEqual(world.interact_holds, [Exploration.PICKUP_HOLD_SECONDS] * enabled + [1.0] * 3)
+            self.assertEqual(world.interact_holds, [HOLD_SECONDS] * enabled + [1.0] * 3)
             return [key for key in world.key_holds if key[0] != ord("F")], records, world._captures
 
         self.assertEqual(run(True), run(False))

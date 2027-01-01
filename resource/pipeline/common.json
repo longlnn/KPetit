@@ -1,11 +1,4 @@
 {
-  "KPetit_AlbumSync": {
-    "recognition": "DirectHit",
-    "action": "Custom",
-    "custom_action": "kpetit.album_sync",
-    "custom_action_param": {},
-    "timeout": 1200000
-  },
   "KPetit_Daily_Action": {
     "recognition": "DirectHit",
     "action": "DoNothing"
@@ -44,42 +37,6 @@
       "template": "empty.png",
       "threshold": 0.8
     },
-    "action": "DoNothing"
-  },
-  "KPetit_MainDetected": {
-    "recognition": "OCR",
-    "expected": [
-      "手机",
-      "手機",
-      "背包",
-      "地图",
-      "地圖",
-      "络米足迹",
-      "絡米足跡",
-      "活动中心",
-      "活動中心",
-      "星订单",
-      "星訂單",
-      "小街角",
-      "备忘录",
-      "備忘錄",
-      "相机",
-      "相機",
-      "Điện thoại",
-      "Túi đồ",
-      "Bản đồ",
-      "Dấu Chân",
-      "Trung tâm sự kiện",
-      "Đơn Hàng Sao",
-      "Ghi chú",
-      "Máy ảnh"
-    ],
-    "roi": [
-      0,
-      0,
-      1280,
-      720
-    ],
     "action": "DoNothing"
   },
   "KPetit_RewardLayer": {
@@ -217,6 +174,24 @@
       "npc_name": ""
     },
     "timeout": 150000
+  },
+  "KPetit_NpcVisit": {
+    "recognition": "DirectHit",
+    "action": "Custom",
+    "custom_action": "kpetit.npc_visit",
+    "custom_action_param": {
+      "target_mode": "云果",
+      "custom_name": "",
+      "max_rounds": 1,
+      "nav_mode": "auto",
+      "nav_timeout_s": 65.0,
+      "round_timeout_s": 90.0,
+      "reacquire_wait_s": 2.5,
+      "visit_accept_requests": false,
+      "visit_chat": false,
+      "visit_gift": false
+    },
+    "timeout": 7200000
   },
   "KPetit_NpcChat": {
     "recognition": "DirectHit",
@@ -373,26 +348,42 @@
     "recognition": "DirectHit",
     "action": "Custom",
     "custom_action": "kpetit.next.album_scan",
-    "custom_action_param": {},
+    "custom_action_param": { "session": "" },
     "timeout": 2400000
   },
   "KPetit_BagScanNext": {
     "recognition": "DirectHit",
     "action": "Custom",
     "custom_action": "kpetit.next.bag_scan",
-    "custom_action_param": {},
+    "custom_action_param": { "session": "" },
     "timeout": 900000
+  },
+  "KPetit_NeighborScan": {
+    "recognition": "DirectHit",
+    "action": "Custom",
+    "custom_action": "kpetit.neighbor_scan",
+    "custom_action_param": { "session": "" },
+    "timeout": 600000
+  },
+  "KPetit_CraftQueue": {
+    "recognition": "DirectHit",
+    "action": "Custom",
+    "custom_action": "kpetit.craft_queue",
+    "custom_action_param": { "session": "" },
+    "timeout": 7200000
   },
   "KPetit_CookingInventoryScanNext": {
     "recognition": "DirectHit",
     "action": "Custom",
     "custom_action": "kpetit.next.cooking_inventory_scan",
+    "custom_action_param": { "session": "" },
     "timeout": 900000
   },
   "KPetit_CookingRecipeScanNext": {
     "recognition": "DirectHit",
     "action": "Custom",
     "custom_action": "kpetit.next.cooking_recipe_scan",
+    "custom_action_param": { "session": "" },
     "timeout": 1200000
   },
   "KPetit_AutoCook": {
@@ -513,7 +504,8 @@
     "action": "Custom",
     "custom_action": "kpetit.minimap_goto",
     "custom_action_param": {
-      "standby_sec": 25.0
+      "standby_sec": 25.0,
+      "use_game_cache": true
     },
     "timeout": 900000
   },

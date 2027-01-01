@@ -1,13 +1,13 @@
 {
   "name": "kpetit-client",
   "private": true,
-  "version": "2.7.1-kpetit.36",
+  "version": "2.7.1-kpetit.37",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "test": "vitest run",
+    "test": "tsc -p tests && vitest run",
     "test:watch": "vitest",
     "tauri": "tauri",
     "build:app": "tauri build --no-bundle -- --locked",

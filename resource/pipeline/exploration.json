@@ -19,6 +19,13 @@
       "blacklist": ""
     }
   },
+  "KPetit_Assist_PlanetGift": {
+    "action": "Custom",
+    "custom_action": "kpetit.feature_settings",
+    "custom_action_param": {
+      "value": false
+    }
+  },
   "KPetit_Assist_Pickup": {
     "action": "Custom",
     "custom_action": "kpetit.feature_settings",
@@ -95,6 +102,13 @@
       "value": true
     }
   },
+  "KPetit_Assist_Rhythm_FreePress": {
+    "action": "Custom",
+    "custom_action": "kpetit.feature_settings",
+    "custom_action_param": {
+      "value": false
+    }
+  },
   "KPetit_Assist_Cooking": {
     "action": "Custom",
     "custom_action": "kpetit.feature_settings",
@@ -124,6 +138,20 @@
     }
   },
   "KPetit_Assist_Encyclopedia": {
+    "action": "Custom",
+    "custom_action": "kpetit.feature_settings",
+    "custom_action_param": {
+      "value": false
+    }
+  },
+  "KPetit_Assist_ItemLabels": {
+    "action": "Custom",
+    "custom_action": "kpetit.feature_settings",
+    "custom_action_param": {
+      "value": false
+    }
+  },
+  "KPetit_Assist_FlowerPairs": {
     "action": "Custom",
     "custom_action": "kpetit.feature_settings",
     "custom_action_param": {

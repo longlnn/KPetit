@@ -1,7 +1,7 @@
 """各砍树路线共用的输入释放、步行模式与安全进食。"""
 from __future__ import annotations
 
-from kpetit.agent.daily.exploration import DialogueDetector
+from kpetit.agent.shared.dialogue import DialogueDetector
 from kpetit.agent.daily.runtime import Runtime
 from kpetit.agent.stamina import FoodVision, StaminaReady, StaminaService, ToolIdlePolicy
 from kpetit.agent.telemetry import record_task_metrics

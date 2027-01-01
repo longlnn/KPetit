@@ -4,9 +4,12 @@ from __future__ import annotations
 from contextlib import contextmanager
 from collections.abc import Generator, Sequence
 
-from kpetit.agent import video_annotations
+from kpetit.agent.game_view import scales_of
 from kpetit.agent.img_types import Frame
+from kpetit.agent.layers.l1.runtime_adapter import RuntimeOps
 from kpetit.agent.navigation.models import GameWindowClosed
+from kpetit.agent.shared.phone import shows_phone
+from kpetit.agent.shared.world_hud import shows_world
 from kpetit.agent.task_control import TaskStopped
 from kpetit.agent.zh_text import normalize_zh_ocr
 from .catalog import PHONE_APPS
@@ -71,25 +74,11 @@ class GameUI:
 
     def is_main_hud(self, frame: Frame | None = None) -> bool:
         image = self.runtime.capture() if frame is None else frame
-        detail = self.runtime.context.run_recognition("KPetit_MainDetected", image)
-        if detail and detail.hit and (box := getattr(detail, "box", None)) is not None:
-            video_annotations.publish_frame_boxes(
-                image, (box,), label=video_annotations.Label.HUD,
-                scores=(getattr(getattr(detail, "best_result", None), "score", None),),
-            )
-        return bool(detail and detail.hit)
+        return shows_world(image, scales_of(self.runtime), RuntimeOps(self.runtime).read)
 
     def is_phone_open(self, frame: Frame | None = None) -> bool:
-        hits = self.runtime.ocr(frame=frame)
-        norm_texts = [normalize_zh_ocr(hit.text) for hit in hits]
-        matched_apps = set()
-        for app_id, labels in PHONE_APPS.items():
-            for text in norm_texts:
-                if any(label in text for label in labels):
-                    matched_apps.add(app_id)
-                    break
-        # Phone desktop shows multiple App labels simultaneously.
-        return len(matched_apps) >= 3
+        image = self.runtime.capture() if frame is None else frame
+        return shows_phone(image, scales_of(self.runtime), RuntimeOps(self.runtime).read)
 
     def _dismiss_exit_dialog(self, hits: Sequence[OCRHit]) -> bool:
         norm_hits = [(normalize_zh_ocr(hit.text), hit) for hit in hits]

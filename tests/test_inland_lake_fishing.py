@@ -1844,6 +1844,7 @@ class InlandLakeFishingLoopTests(unittest.TestCase):
         self.assertEqual(len(calls), 1)
         self.assertIsNone(calls[0]["screenshot_dir"])
         self.assertTrue(calls[0]["mask_screenshot_uid"])
+        self.assertFalse(calls[0]["mask_phone_uid"])
 
         # 2. Enabled with blank path: resolves to default radiant screenshot dir.
         calls, _ = _run_case({"auto_radiant_screenshot": True, "radiant_screenshot_dir": "  "})
@@ -1883,7 +1884,7 @@ class InlandLakeFishingLoopTests(unittest.TestCase):
         self.assertTrue(calls[0]["detect_radiant"])
         self.assertFalse(calls[0]["record_harvest"])
         self.assertIsNone(calls[0]["screenshot_dir"])
-        emit.assert_called_once_with(mode="inland_lake", fish_name=None, cast_index=1)
+        emit.assert_called_once_with(mode="inland_lake", route=None, fish_name=None, cast_index=1)
 
         _, emit = _run_case(CastCaught(name=None))
         emit.assert_not_called()
@@ -1902,8 +1903,8 @@ class InlandLakeFishingLoopTests(unittest.TestCase):
         self.assertEqual(
             [call.kwargs for call in emit.call_args_list],
             [
-                {"mode": "inland_lake", "fish_name": None, "cast_index": 1},
-                {"mode": "inland_lake", "fish_name": None, "cast_index": 2},
+                {"mode": "inland_lake", "route": None, "fish_name": None, "cast_index": 1},
+                {"mode": "inland_lake", "route": None, "fish_name": None, "cast_index": 2},
             ],
         )
 
@@ -6823,7 +6824,7 @@ class InlandPipelineTests(unittest.TestCase):
                 patch.object(ilf, "maybe_claim_hud_footprints", side_effect=lambda *_a, **_kw: fp_claims.__setitem__(0, fp_claims[0] + 1)),
             ):
                 ilf._fish_confirmed_target(
-                    _rt(lambda: (fp_caps.__setitem__(0, fp_caps[0] + 1), f0)[1]), _PopupAdapterStub(), SimpleNamespace(reticle_ready=False), None, None, None, CoastalAdaptiveTracker(), SimpleNamespace(timed_stop=lambda: None, note_catch=lambda: None), None, stats_fp,  # type: ignore[arg-type]
+                    _rt(lambda: (fp_caps.__setitem__(0, fp_caps[0] + 1), f0)[1]), _PopupAdapterStub(), SimpleNamespace(reticle_ready=False), None, None, None, CoastalAdaptiveTracker(), SimpleNamespace(timed_stop=lambda: None, note_catch=lambda: None, check=lambda _: None), None, stats_fp,  # type: ignore[arg-type]
                     Counter(), ilf._SessionCounters(), [], target=target, target_frame=f0, detect_fish=lambda _f: [],
                     target_quality="all", verify_fish_before_release=True, predictive_lead=False, direct_first_move=True,
                     bite_timeout=20.0, reel_timeout=12.0, auto_eat=True, record_harvest=False,

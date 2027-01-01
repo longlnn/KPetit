@@ -1,13 +1,12 @@
-import { IntegrityBanner } from '@/components/shell/IntegrityNotice';
 import { lazy, Suspense } from 'react';
 import { ShellProvider } from '@/components/shell/ShellContext';
 import { DesktopAppShell } from '@/components/shell/DesktopAppShell';
-import { DesktopMainWorkspace } from '@/components/shell/DesktopMainWorkspace';
-import { resolveI18nText } from '@/services';
+import { usePageMemory } from '@/components/shell/pageMemory';
+import { resolveI18nText } from '@/services/contentResolver';
 import { getInterfaceLangKey } from '@/i18n';
 import { resolveThemeMode } from '@/themes';
 import { Toaster } from 'sonner';
-import { LoadingScreen } from '@/components/app';
+import { LoadingScreen } from '@/components/app/LoadingScreen';
 import { FishingOverlaySyncBridge } from '@/hooks/useFishingOverlaySync';
 import { DebugOverlaySyncBridge } from '@/components/DebugOverlaySyncBridge';
 import { RadiantCatchAurora } from '@/components/RadiantCatchAurora';
@@ -16,7 +15,6 @@ import { useRuntimeMonitors } from '@/hooks/app/useRuntimeMonitors';
 import { useMaaLogListeners } from '@/hooks/app/useMaaLogListeners';
 import { useQqCommands } from '@/hooks/app/useQqCommands';
 import { useBackgroundBlobUrl } from '@/hooks/app/useBackgroundBlobUrl';
-import { useSettingsTransition } from '@/hooks/app/useSettingsTransition';
 import { useStartupNotices } from '@/hooks/app/useStartupNotices';
 import { useAutoInstallOnIdle } from '@/hooks/app/useAutoInstallOnIdle';
 import { useWindowChromeSync } from '@/hooks/app/useWindowChromeSync';
@@ -27,16 +25,7 @@ import { useAppHotkeys } from '@/hooks/app/useAppHotkeys';
 import { useMinimapSync } from '@/hooks/app/useMinimapSync';
 import { useTrayCommands } from '@/hooks/app/useTrayCommands';
 
-const LazySettingsPage = lazy(async () => {
-  const module = await import('@/components/SettingsPage');
-  return { default: module.SettingsPage };
-});
-
-const LazyTaskStatsPage = lazy(async () => {
-  const module = await import('@/components/TaskStatsPage');
-  return { default: module.TaskStatsPage };
-});
-const LazyAggregatorPage = lazy(async () => ({ default: (await import('@/components/AggregatorPage')).AggregatorRoute }));
+const ItemLabelStatus = lazy(() => import('@/features/assist/ItemLabelStatus'));
 
 const LazyInstallConfirmModal = lazy(async () => {
   const module = await import('@/components/InstallConfirmModal');
@@ -63,7 +52,6 @@ function App() {
   const {
     theme,
     currentPage,
-    setCurrentPage,
     projectInterface,
     interfaceTranslations,
     language,
@@ -77,10 +65,10 @@ function App() {
   useMaaLogListeners();
   useQqCommands();
   const { backgroundImageDataUrl, onBackgroundError } = useBackgroundBlobUrl(bindings);
-  const { isSettingsExiting, closeSettingsWithAnimation } = useSettingsTransition(bindings);
   const notices = useStartupNotices(bindings);
   const setUpdateStartupReady = useAutoInstallOnIdle(bindings);
   useWindowChromeSync(bindings);
+  usePageMemory();
   const {
     loadInterface, errorMessage, versionWarning, setVersionWarning,
     showVCRedistModal, setShowVCRedistModal, showBadPathModal, badPathType,
@@ -103,7 +91,7 @@ function App() {
 
   // 计算显示标题（根据 ProjectInterface V2 协议）
   const getDisplayTitle = () => {
-    if (!projectInterface) return { title: 'KPetit', subtitle: 'Trợ lý tự động hóa Petit Planet' };
+    if (!projectInterface) return { title: 'MXU', subtitle: 'MaaFramework 下一代通用 GUI' };
 
     const langKey = getInterfaceLangKey(language);
     const translations = interfaceTranslations[langKey];
@@ -121,7 +109,7 @@ function App() {
     // 副标题：使用 description（支持国际化）或默认
     const subtitle = projectInterface.description
       ? resolveI18nText(projectInterface.description, translations)
-      : 'Trợ lý tự động hóa Petit Planet';
+      : 'MaaFramework 下一代通用 GUI';
 
     return { title, subtitle };
   };
@@ -154,6 +142,8 @@ function App() {
   // 队列宽度与页边距），因此跨断点缩放时展开态宽度不会跳变，导航名称也不会被截断。
   const globalModals = (
     <>
+      <Suspense fallback={null}><ItemLabelStatus /></Suspense>
+
       {(showInstallConfirmModal || installStatus === 'installing') && (
         <Suspense fallback={null}>
           <LazyInstallConfirmModal />
@@ -187,46 +177,27 @@ function App() {
     !showInstallConfirmModal &&
     installStatus !== 'installing';
 
-  const desktopTopBanner = (
-    <>
-      {versionWarning && (
-        <Suspense fallback={null}>
-          <LazyVersionWarningModal
-            current={versionWarning.current}
-            minimum={versionWarning.minimum}
-            onClose={() => setVersionWarning(null)}
-          />
-        </Suspense>
-      )}
-      {canShowIntegrityBanner && <IntegrityBanner />}
-    </>
-  );
+  const desktopTopBanner = versionWarning ? (
+    <Suspense fallback={null}>
+      <LazyVersionWarningModal
+        current={versionWarning.current}
+        minimum={versionWarning.minimum}
+        onClose={() => setVersionWarning(null)}
+      />
+    </Suspense>
+  ) : null;
 
   return (
     <ShellProvider
       showAddTaskPanel={showAddTaskPanel}
       setShowAddTaskPanel={setShowAddTaskPanel}
+      canShowIntegrityBanner={canShowIntegrityBanner}
     >
       <DesktopAppShell
         backgroundImageDataUrl={backgroundImageDataUrl}
         onBackgroundError={onBackgroundError}
         topBanner={desktopTopBanner}
         globalModals={globalModals}
-        mainWorkspace={<DesktopMainWorkspace />}
-        aggregatorView={<LazyAggregatorPage />}
-        statisticsView={
-          <div key="statistics-page" className="flex-1 min-h-0 flex flex-col">
-            <LazyTaskStatsPage onClose={() => setCurrentPage('main')} />
-          </div>
-        }
-        settingsView={
-          <div
-            key="settings-page"
-            className={`flex-1 min-h-0 flex flex-col ${isSettingsExiting ? 'page-slide-right-exit' : ''}`}
-          >
-            <LazySettingsPage onClose={closeSettingsWithAnimation} />
-          </div>
-        }
         toaster={toaster}
       />
     </ShellProvider>

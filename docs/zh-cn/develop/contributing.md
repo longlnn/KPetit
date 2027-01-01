@@ -34,7 +34,7 @@
 
 ### 提交前必跑自动化检查
 
-先运行 `uv run --no-project python scripts/release.py check`，再按[测试、CI 与发布](testing-and-ci.md)运行改动涉及的检查。为复杂识别逻辑、过滤规则或状态机补充离线回归测试。
+先运行 `uv run --no-project python scripts/release.py check`，再运行改动涉及的检查：改了哪一块跑哪些，见仓库根目录 [`AGENTS.md`](../../../AGENTS.md) 的第 5 节；每一项查什么，见 [测试、CI 与发布](testing-and-ci.md)。为复杂识别逻辑、过滤规则或状态机补充离线回归测试。
 
 改动 `client/src/` 或 `client/index.html` 中的界面时，在 PR 正文附上打包构建后的实际截图，覆盖受影响的亮暗主题或关键交互状态。纯逻辑改动可单独写一行 `no-ui-change: <具体原因>`，或由维护者添加 `no-screenshot-needed` 或 `no-ui-change` 标签。
 
@@ -77,4 +77,4 @@
 
 - **AGPL-3.0-only 许可**：KPetit 项目代码采用 `AGPL-3.0-only` 许可证（见根目录 `LICENSE`）。向本仓库提交 Pull Request 即表示你拥有所提交代码的合法权利，并同意按 `AGPL-3.0-only` 条款公开授权。
 - **第三方素材与代码合规**：严禁引入许可证不兼容（如闭源专有代码或禁止商业/演绎分发的素材）的片段。引入宽松许可（MIT / Apache-2.0 / BSD / LGPL-3.0）的上游组件或视觉模板时，须在 `licenses/` 保存许可原文并在 `THIRD_PARTY_NOTICES.md` 中添加来源署名。
-- **开发交流渠道**：遇到架构疑问、计划开展较大规模的模块开发或希望认领待办功能前，欢迎先在 [GitHub Issues](https://github.com/longlnn/KPetit/issues) 发起讨论与沟通方案。
+- **开发交流渠道**：遇到架构疑问、计划开展较大规模的模块开发或希望认领待办功能前，欢迎先在 GitHub Issues 发起讨论，或加入 **KPetit 开发 QQ 群：`1136899996`** 与维护团队沟通方案。

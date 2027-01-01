@@ -63,7 +63,7 @@ from kpetit.agent.coastal_vision import (
     RECAST_SEARCH_RADIUS_PX,
     reacquire_nearby_fish,
 )
-from kpetit.agent.daily.exploration import DialogueDetector
+from kpetit.agent.shared.dialogue import DialogueDetector
 from kpetit.agent.daily.runtime import Runtime
 from kpetit.agent.game_view import DisplayProfile
 from kpetit.agent.network_recovery import (

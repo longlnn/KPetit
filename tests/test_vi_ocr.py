@@ -115,7 +115,6 @@ class ViOcrTests(unittest.TestCase):
 
     def test_pipeline_json_matches_vietnamese_prompts(self):
         common = json.loads((ROOT / "resource/pipeline/common.json").read_text(encoding="utf-8"))
-        self.assertIn("Điện thoại", common["KPetit_MainDetected"]["expected"])
         self.assertIn("Nhận thưởng", common["KPetit_RewardLayer"]["expected"])
 
         start_game = json.loads((ROOT / "resource/pipeline/start_game.json").read_text(encoding="utf-8"))

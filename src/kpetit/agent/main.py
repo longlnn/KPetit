@@ -25,7 +25,6 @@ from maa.tasker import Tasker
 
 from kpetit.agent.log_rotation import configure_agent_log_rotation
 
-import kpetit.agent.action.album_sync
 import kpetit.agent.action.auto_recovery
 import kpetit.agent.action.bazaar_bridge_fishing
 import kpetit.agent.action.beachcombing
@@ -33,7 +32,6 @@ import kpetit.agent.action.claim_tasks
 import kpetit.agent.action.close_game
 import kpetit.agent.action.coastal_fishing
 import kpetit.agent.action.coastal_route_test
-import kpetit.agent.action.cooking
 import kpetit.agent.action.custom_movement
 import kpetit.agent.action.daily_config
 import kpetit.agent.action.daily_tasks
@@ -50,6 +48,7 @@ import kpetit.agent.action.minimap_goto
 import kpetit.agent.action.motion_calibrate_action
 import kpetit.agent.action.music_play
 import kpetit.agent.action.npc_chat
+import kpetit.agent.action.npc_visit
 import kpetit.agent.action.open_meteors
 import kpetit.agent.action.recipe_explore
 import kpetit.agent.action.recipe_hint
@@ -59,12 +58,14 @@ import kpetit.agent.action.star_visit
 import kpetit.agent.action.start_game
 import kpetit.agent.action.tree_chopping
 import kpetit.agent.action.tree_chopping_pickup
-import kpetit.agent.next.wiring.album_scan  # refactored edition (kpetit.agent.next)
-import kpetit.agent.next.wiring.bag_scan  # refactored edition (kpetit.agent.next)
-import kpetit.agent.next.wiring.cooking_inventory_scan  # refactored edition (kpetit.agent.next)
-import kpetit.agent.next.wiring.cooking_recipe_scan  # refactored edition (kpetit.agent.next)
-import kpetit.agent.next.wiring.cooking_auto_cook  # refactored edition (kpetit.agent.next)
-import kpetit.agent.next.wiring.cooking_value_cook  # refactored edition (kpetit.agent.next)
+import kpetit.agent.album.wiring.album_scan  # refactored edition (kpetit.agent.layers)
+import kpetit.agent.backpack.wiring.backpack_scan  # refactored edition (kpetit.agent.layers)
+import kpetit.agent.neighbors.wiring.neighbor_scan  # refactored edition (kpetit.agent.layers)
+import kpetit.agent.cooking.wiring.inventory_scan  # refactored edition (kpetit.agent.layers)
+import kpetit.agent.cooking.wiring.recipe_scan  # refactored edition (kpetit.agent.layers)
+import kpetit.agent.cooking.wiring.auto_cook  # refactored edition (kpetit.agent.layers)
+import kpetit.agent.cooking.wiring.value_cook  # refactored edition (kpetit.agent.layers)
+import kpetit.agent.crafting.wiring.craft_queue  # refactored edition (kpetit.agent.layers)
 import kpetit.agent.recognition.ui_template
 
 

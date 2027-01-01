@@ -33,7 +33,7 @@ describe('game server clock', () => {
   it.each([
     ['us', '2026-07-01T11:00:00Z'],
     ['eu', '2026-07-01T05:00:00Z'],
-    ['asia', '2026-06-30T22:00:00Z'],
+    ['asia', '2026-06-30T23:00:00Z'],
     ['cht', '2026-06-30T22:00:00Z'],
     ['cn', '2026-06-30T22:00:00Z'],
   ] as const)('rolls over at 06:00 on %s', (server, instant) => {

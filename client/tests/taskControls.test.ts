@@ -2,16 +2,16 @@ import i18n from '@/i18n';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AddTaskPanel } from '@/components/AddTaskPanel';
-import { FlowerPlacementPanel } from '@/components/FlowerPlacementPanel';
-import { TaskItem } from '@/components/TaskItem';
+import { AddTaskPanel } from '@/features/tasks/AddTaskPanel';
+import { FlowerPlacementPanel } from '@/features/flowers/FlowerPlacementPanel';
+import { TaskItem } from '@/features/tasks/task-item/TaskItem';
 import { useAppStore } from '@/stores/appStore';
-import { TextInput } from '@/components/FormControls';
-import { MaskedOptionInput, OptionEditor } from '@/components/OptionEditor';
+import { TextInput } from '@/components/ui/FormControls';
+import { MaskedOptionInput, OptionEditor } from '@/components/options/OptionEditor';
 import { maskUid, maskUidInText } from '@/utils/uid';
 import treeChopping from '../../tasks/TreeChopping.json';
 import runtime from '../../options/Runtime.json';
-import { createDefaultOptionValue } from '@/stores/helpers';
+import { createDefaultOptionValue } from '@/tasks/optionValues';
 import type { OptionDefinition, ProjectInterface } from '@/types/interface';
 
 // Render the current fixture instead of Zustand's empty server snapshot.
@@ -200,7 +200,7 @@ it.each([true, false])('uses the task ID for language labels in the queue (deskt
     });
     const html = renderToStaticMarkup(createElement(TaskItem, { task, instanceId: 'flow', desktopMode }));
     expect(html).toContain('Renamed task');
-    expect(html).not.toContain('data-game-language="chinese-text"');
+    expect(html.includes('data-game-language="chinese-text"'), taskName).toBe(chineseRecognitionTasks.includes(taskName));
     expect(html).not.toContain('data-game-language="required"');
   }
 });
@@ -216,8 +216,9 @@ it.each(['en-US', 'zh-CN'])('shows the map-selection language requirement in %s 
       globalOptionValues: { TreeChopping_Route: { type: 'select', caseName: name } },
     });
     const html = renderToStaticMarkup(createElement(OptionEditor, { optionKey: 'TreeChopping_Route', globalScope: true }));
-    expect(html.includes('data-game-language="required"'), name).toBe(false);
-    expect(html.includes(` · ${i18n.t('common.gameLanguageRequired')}`), name).toBe(false);
+    const expected = language !== 'zh-CN' && name === 'orchard_select';
+    expect(html.includes('data-game-language="required"'), name).toBe(expected);
+    expect(html.includes(` · ${i18n.t('common.gameLanguageRequired')}`), name).toBe(expected);
   }
 });
 
@@ -240,7 +241,7 @@ it.each([
   const html = renderToStaticMarkup(createElement(AddTaskPanel, { desktopMode }));
   expect(html).toContain('Claim rewards');
   expect(html).toContain('Start game');
-  expect(html.match(/data-game-language="chinese-text"/g) ?? []).toHaveLength(0);
+  expect(html.match(/data-game-language="chinese-text"/g) ?? []).toHaveLength(language === 'zh-CN' ? 0 : 1);
   expect(html).not.toContain('data-game-language="required"');
 });
 
@@ -250,6 +251,11 @@ it.each(['en-US', 'zh-CN'])('links the flower placement notice when shown in %s'
     rows: 1, cols: 1, cells: [null], obstacles: [false], computing: false, reserve: 0,
   }));
   const id = html.match(/id="([^"]+)" data-game-language="required"/)?.[1];
-  expect(id).toBeUndefined();
-  expect(html).not.toContain('aria-describedby');
+  if (language === 'zh-CN') {
+    expect(id).toBeUndefined();
+    expect(html).not.toContain('aria-describedby');
+  } else {
+    expect(id).toBeTruthy();
+    expect(html).toContain('aria-describedby="' + id + '"');
+  }
 });

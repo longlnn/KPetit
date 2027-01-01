@@ -30,10 +30,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Callable, assert_never
 
-from kpetit.agent.tree_chopping import line as tl
-from kpetit.agent.tree_chopping import side as sv
+from kpetit.agent.action.assist.pickup_prompt import PickupDetector
 from kpetit.agent.client_events import report_tree_count
-from kpetit.agent.daily.exploration import DialogueDetector, PickupDetector
 from kpetit.agent.daily.runtime import Runtime
 from kpetit.agent.game_view import RATIO_TOLERANCE
 from kpetit.agent.img_types import Frame
@@ -47,8 +45,11 @@ from kpetit.agent.network_recovery import (
     NetworkRecovered,
     NetworkStopped,
 )
+from kpetit.agent.shared.dialogue import DialogueDetector
 from kpetit.agent.stamina import FoodVision
 from kpetit.agent.task_control import task_time
+from kpetit.agent.tree_chopping import line as tl
+from kpetit.agent.tree_chopping import side as sv
 from kpetit.agent.tree_chopping.vision import TreeChoppingVision, ensure_axe_equipped
 from kpetit.agent.ui_overlays import dismiss_blocking_popup
 

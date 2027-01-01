@@ -14,7 +14,7 @@ from kpetit.agent.img_types import Frame
 
 if TYPE_CHECKING:
     from kpetit.agent.coastal_vision import CastReticle
-    from kpetit.agent.daily.exploration import DialogueHit
+    from kpetit.agent.shared.dialogue import DialogueHit
     from kpetit.agent.daily.runtime import OCRHit
     from kpetit.agent.fishing_vision import BiteHit
     from kpetit.agent.stamina.vision import FoodStatus

@@ -2,7 +2,9 @@ from __future__ import annotations
 
 from maa.custom_action import CustomAction
 
-from kpetit.agent.daily.exploration import Exploration
+from kpetit.agent.action.assist.hands import Hands
+from kpetit.agent.action.assist.kinds import KINDS
+from kpetit.agent.action.assist.loop import Loop
 from kpetit.agent.registration import agent_action
 
 
@@ -10,4 +12,4 @@ from kpetit.agent.registration import agent_action
 class ExplorationAction(CustomAction):
     def run(self, context, argv):
         del argv
-        return Exploration(context).run_assist()
+        return Loop(Hands(context), KINDS).run()

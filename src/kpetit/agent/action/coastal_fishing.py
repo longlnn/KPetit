@@ -93,7 +93,7 @@ from kpetit.agent.coastal_vision import (
     segment_open_ocean,
     select_fish_shadows,
 )
-from kpetit.agent.daily.exploration import DialogueDetector
+from kpetit.agent.shared.dialogue import DialogueDetector
 from kpetit.agent.daily.runtime import Runtime
 from kpetit.agent import debug_hud, star_orders, video_annotations
 from kpetit.agent.game_view import DisplayProfile, horizontal_scale_of

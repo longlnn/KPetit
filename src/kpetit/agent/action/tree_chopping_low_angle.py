@@ -20,13 +20,11 @@ from typing import Any
 
 import numpy as np
 
+from kpetit.agent.action.assist.pickup_prompt import PickupDetector
 from kpetit.agent.client_events import report_tree_count
-from kpetit.agent.tree_chopping.viewgen_ai import get_chop_viewgen_segmenter
 from kpetit.agent.coastal_samples import CoastalSampleCollector
-from kpetit.agent.daily.exploration import DialogueDetector, PickupDetector
 from kpetit.agent.daily.runtime import Runtime
 from kpetit.agent.fishing_vision import dismiss_fishing_blocking_popup
-from kpetit.agent.stamina.vision import FoodVision
 from kpetit.agent.navigation.controller import ForegroundInput, relative_camera
 from kpetit.agent.navigation.models import NavigationError
 from kpetit.agent.navigation.pitch_control import PitchController
@@ -36,6 +34,8 @@ from kpetit.agent.network_recovery import (
     NetworkReconnectGuard,
     NetworkStopped,
 )
+from kpetit.agent.shared.dialogue import DialogueDetector
+from kpetit.agent.stamina.vision import FoodVision
 from kpetit.agent.tree_chopping.low_angle import (
     CHOP_APPROACH_Y_MAX,
     CHOP_READY_Y_MAX,
@@ -49,6 +49,7 @@ from kpetit.agent.tree_chopping.low_angle import (
     backward_camera_turn_sign,
     observe_low_angle_route,
 )
+from kpetit.agent.tree_chopping.viewgen_ai import get_chop_viewgen_segmenter
 from kpetit.agent.tree_chopping.vision import TreeChoppingVision, ensure_axe_equipped
 
 from . import tree_chopping as tc

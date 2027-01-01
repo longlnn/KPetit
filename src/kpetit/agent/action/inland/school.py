@@ -15,7 +15,7 @@ from kpetit.agent.coastal_vision import (
     RouteRecast,
     capture_view_scale,
 )
-from kpetit.agent.daily.exploration import DialogueDetector
+from kpetit.agent.shared.dialogue import DialogueDetector
 from kpetit.agent.daily.runtime import Runtime
 from kpetit.agent.fishing_audio import KnockGate
 from kpetit.agent.fishing_stats import FishingSessionTracker

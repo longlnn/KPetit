@@ -1,6 +1,6 @@
 # Documentation
 
-[Tiếng Việt](../vi-vn/README.md) · **English** · [Repository Home](../../README.md) · [Changelog](../../CHANGELOG.md)
+[简体中文](../zh-cn/README.md) · **English** · [Repository Home](../../README.en.md) · [Website](https://kpetit.com/en/docs/) · [Changelog](../../CHANGELOG.md)
 
 This directory holds the English documentation for KPetit. Start with the **User Manual** for installation, HDR setup, task configuration, planning workbenches, and troubleshooting. See **Protocols** and **Development** if you are integrating MCP tools, editing task definitions, or contributing code.
 

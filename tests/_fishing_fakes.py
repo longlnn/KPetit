@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from kpetit.agent.coastal_vision import CastReticle
-from kpetit.agent.daily.exploration import DialogueHit
+from kpetit.agent.shared.dialogue import DialogueHit
 from kpetit.agent.daily.runtime import OCRHit
 from kpetit.agent.fishing_vision import BiteHit
 from kpetit.agent.stamina.vision import FoodStatus
@@ -373,7 +373,7 @@ _DIALOGUE_CONFORMS: DialogueDetectorProtocol = FakeDialogueDetector()
 
 if TYPE_CHECKING:
     from kpetit.agent.coastal_vision import CoastalVision
-    from kpetit.agent.daily.exploration import DialogueDetector
+    from kpetit.agent.shared.dialogue import DialogueDetector
     from kpetit.agent.daily.runtime import Runtime
     from kpetit.agent.fishing_vision import FishingVision
     from kpetit.agent.stamina.vision import FoodVision

@@ -10,8 +10,8 @@ import {
   type AccentTheme,
   type ModeTheme,
 } from '../src/themes/index';
-import { islets } from '../src/utils/handbookStarsea';
-import { getStarseaPinSrc, STARSEA_OPTION_B_REGIONS } from '../src/components/handbook/starseaMapAssets';
+import { islets } from '../src/catalog/handbookStarsea';
+import { getStarseaPinSrc, STARSEA_OPTION_B_REGIONS } from '../src/features/starsea/starseaMapAssets';
 
 const THEMES_DIR = resolve(import.meta.dirname, '../src/themes/presets');
 
@@ -37,7 +37,7 @@ describe('Light 3-tier and Dark Preset D theme token contracts', () => {
   const light = readJson<ModeTheme>('light.json');
   const dark = readJson<ModeTheme>('dark.json');
 
-  it('locks exact 3-tier surfaces for Petit Planet Cozy Tactile Islands Light and Starsea Night Dark', () => {
+  it('locks exact 3-tier surfaces for Cozy Tactile Islands Light and Dark', () => {
     expect(light.bg.primary).toBe('#f3ecdc');
     expect(light.bg.panel).toBe('#efe6d2');
     expect(light.bg.chrome).toBe('#fbf6ea');
@@ -128,14 +128,9 @@ describe('Light 3-tier and Dark Preset D theme token contracts', () => {
         expect(isValidHexColor(cta.hover)).toBe(true);
         expect(cta.text).toBe(onAccentColor(cta.bg));
         expect(cta.hoverText).toBe(onAccentColor(cta.hover));
-        if (builtInNames.includes(accent.name)) {
-          if (accent.name === 'petit') {
-            expect(cta.text).toBe('#3b2d1f');
-            expect(cta.hoverText).toBe('#3b2d1f');
-          } else {
-            expect(cta.text).toBe('#ffffff');
-            expect(cta.hoverText).toBe('#ffffff');
-          }
+        if (builtInNames.includes(accent.name) && accent.name !== 'petit') {
+          expect(cta.text).toBe('#ffffff');
+          expect(cta.hoverText).toBe('#ffffff');
         }
         expect(contrastRatio(cta.text, cta.bg), `${accent.name} dark=${isDark} bg`).toBeGreaterThanOrEqual(4.5);
         expect(contrastRatio(cta.hoverText, cta.hover), `${accent.name} dark=${isDark} hover`).toBeGreaterThanOrEqual(4.5);

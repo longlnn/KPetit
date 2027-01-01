@@ -17,6 +17,8 @@ fn only_fishing_tasks_can_raise_alerts() {
         ("KPetit_CoastalFishing", Some(Coast)),
         ("KPetit_InlandLakeFishing", Some(Pond)),
         ("KPetit_BazaarBridgeFishing", Some(Bazaar)),
+        ("KPetit_SixFishing", Some(SixPond)),
+        ("KPetit_SixCalibration", None),
         ("KPetit_CoastalPatrolTest", None),
         ("KPetit_Exploration", None),
         ("", None),

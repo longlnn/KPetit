@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 import numpy as np
 import pytest
 
-from kpetit.agent import fertilizer as fert
+from kpetit.agent.action.assist.kinds import fertilizer as fert
 from kpetit.agent.game_view import REFERENCE_VIEWPORT, GameViewport, scale_bottom_anchored_roi
 from kpetit.agent.img_types import OCRHit
 

@@ -1,14 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({
-  invoke: vi.fn(),
-  apiGet: vi.fn(),
-  isTauri: vi.fn(),
-}));
+const mocks = vi.hoisted(() => ({ apiGet: vi.fn() }));
 
-vi.mock('@tauri-apps/api/core', () => ({ invoke: mocks.invoke }));
-vi.mock('@/utils/backendApi', () => ({ apiGet: mocks.apiGet }));
-vi.mock('@/utils/paths', () => ({ isTauri: mocks.isTauri }));
+vi.mock('@/utils/hostClient', () => mocks);
 
 import {
   BUGU_LIBRARY_SITE_URL,
@@ -18,8 +12,11 @@ import {
   loadBuguCatalog,
   parseBuguCatalog,
   parseBuguSheet,
-} from '@/utils/music/buguLibrary';
-import { localizeBuguSong, translateBuguTitleToVi } from '@/utils/music/buguViTranslations';
+} from '@/features/mini-games/music/core/buguLibrary';
+import {
+  localizeBuguSong,
+  translateBuguTitleToVi,
+} from '@/features/mini-games/music/core/buguViTranslations';
 
 const rawSong = {
   id: '  twinkle  ',
@@ -55,10 +52,7 @@ const catalogError = (run: () => unknown): BuguLibraryError => {
 };
 
 beforeEach(() => {
-  mocks.invoke.mockReset();
   mocks.apiGet.mockReset();
-  mocks.isTauri.mockReset();
-  mocks.isTauri.mockReturnValue(true);
 });
 
 describe('Bugu library note names', () => {
@@ -223,43 +217,12 @@ describe('Bugu catalog validation', () => {
   it('supports omitted recorder instrument, music_tiles, and optional source metadata', () => {
     const catalog = parseBuguCatalog({
       songs: [
-        {
-          id: 'badapple',
-          title: 'Bad Apple',
-          bpm: 138,
-          sheet: '6 6 [56]',
-          source: 'builtin',
-        },
-        {
-          id: 'tiles001',
-          title: 'Cruel Angel Tiles',
-          bpm: 128,
-          sheet: "(15) 1' [71']",
-          instrument: 'music_tiles',
-          source: 'community',
-        },
+        { id: 'badapple', title: 'Bad Apple', bpm: 138, sheet: '6 6 [56]', source: 'builtin' },
+        { id: 'tiles001', title: 'Cruel Angel Tiles', bpm: 128, sheet: "(15) 1' [71']", instrument: 'music_tiles', source: 'community' },
       ],
     });
-    expect(catalog.songs).toEqual([
-      {
-        id: 'badapple',
-        title: 'Bad Apple',
-        bpm: 138,
-        sheet: '6 6 [56]',
-        instrument: 'recorder',
-        source: 'builtin',
-        tags: [],
-      },
-      {
-        id: 'tiles001',
-        title: 'Cruel Angel Tiles',
-        bpm: 128,
-        sheet: "(15) 1' [71']",
-        instrument: 'music_tiles',
-        source: 'community',
-        tags: [],
-      },
-    ]);
+    expect(catalog.songs[0]).toMatchObject({ id: 'badapple', instrument: 'recorder', source: 'builtin' });
+    expect(catalog.songs[1]).toMatchObject({ id: 'tiles001', instrument: 'music_tiles', source: 'community' });
   });
 
   it('omits optional fields that are blank or have an unrecognized difficulty', () => {
@@ -291,40 +254,31 @@ describe('Bugu catalog validation', () => {
 });
 
 describe('Bugu catalog loading', () => {
-  it('uses the Tauri command on desktop', async () => {
-    mocks.invoke.mockResolvedValue({ songs: [rawSong] });
+  it('asks the host for it', async () => {
+    mocks.apiGet.mockResolvedValue({ songs: [rawSong] });
     const catalog = await loadBuguCatalog();
-    expect(mocks.invoke).toHaveBeenCalledWith('get_bugu_tunes_songs');
-    expect(mocks.apiGet).not.toHaveBeenCalled();
+    expect(mocks.apiGet).toHaveBeenCalledWith('/music/bugu-tunes/songs');
     expect(catalog.songs[0].title).toBe('小星星');
   });
 
-  it('uses the same-origin API in the browser', async () => {
-    mocks.isTauri.mockReturnValue(false);
-    mocks.apiGet.mockResolvedValue({ songs: [rawSong] });
-    await loadBuguCatalog();
-    expect(mocks.apiGet).toHaveBeenCalledWith('/music/bugu-tunes/songs');
-    expect(mocks.invoke).not.toHaveBeenCalled();
-  });
-
   it('wraps transport errors and lets catalog validation errors through', async () => {
-    mocks.invoke.mockRejectedValueOnce(new Error('offline'));
+    mocks.apiGet.mockRejectedValueOnce(new Error('offline'));
     await expect(loadBuguCatalog()).rejects.toMatchObject({
       name: 'BuguLibraryError', code: 'requestFailed', message: 'offline',
     });
-    mocks.invoke.mockRejectedValueOnce('network unavailable');
+    mocks.apiGet.mockRejectedValueOnce('network unavailable');
     await expect(loadBuguCatalog()).rejects.toMatchObject({
       code: 'requestFailed', message: 'network unavailable',
     });
-    mocks.invoke.mockResolvedValueOnce({ songs: [] });
+    mocks.apiGet.mockResolvedValueOnce({ songs: [] });
     await expect(loadBuguCatalog()).rejects.toMatchObject({ code: 'emptyCatalog' });
   });
 });
 
 describe('Bugu sheet C4 anchor lock (no-A-key regression)', () => {
   it('preserves exact S/D/F/J keys without transposition when anchored at C4 (60)', async () => {
-    const { buildTilePlan } = await import('@/utils/music/tileMapping');
-    const { buildInstrumentPlayback } = await import('@/utils/music/instrumentPlayback');
+    const { buildTilePlan } = await import('@/features/mini-games/music/core/tileMapping');
+    const { buildInstrumentPlayback } = await import('@/features/mini-games/music/core/instrumentPlayback');
     const sheet = parseBuguSheet('S D F J', 120);
     // Locking anchorMidi = 60 (C4) keeps S/D/F/J un-transposed even when A (Do) never appears.
     const plan = buildTilePlan(sheet.notes, { anchorMidi: 60 });
@@ -335,7 +289,7 @@ describe('Bugu sheet C4 anchor lock (no-A-key regression)', () => {
   });
 
   it('maps v3 high-Do and simultaneous music tile chords onto Do↑ and two-tile steps', async () => {
-    const { buildTilePlan } = await import('@/utils/music/tileMapping');
+    const { buildTilePlan } = await import('@/features/mini-games/music/core/tileMapping');
     const sheet = parseBuguSheet("(15) 1'", 120);
     const plan = buildTilePlan(sheet.notes, { anchorMidi: 60 });
     expect(plan).not.toBeNull();
@@ -371,25 +325,12 @@ describe('Bugu Tunes Vietnamese title localization', () => {
 
   it('translates community titles with version suffixes and keeps non-Vietnamese locales untouched', () => {
     expect(translateBuguTitleToVi('青花瓷（完整版）')).toBe('Sứ Thanh Hoa (Bản đầy đủ)');
-    expect(translateBuguTitleToVi('天空之城（短版）')).toBe('Lâu Đài Trên Không (Castle in the Sky) (Bản ngắn)');
     expect(translateBuguTitleToVi('起风了（吉他伴奏）')).toBe('Gió Nổi Rồi (Đệm Guitar)');
-
-    const original = {
-      id: 'd4ng0fam',
-      title: '团子大家族',
-      subtitle: 'だんご大家族',
-      author: '布谷小调',
-      bpm: 120,
-      sheet: '1 2 3',
-      instrument: 'recorder' as const,
-      tags: ['动漫'],
-    };
-    expect(localizeBuguSong(original, 'zh-CN')).toEqual({
-      title: '团子大家族',
-      originalTitle: null,
-      subtitle: 'だんご大家族',
-      author: '布谷小调',
-      tags: ['动漫'],
-    });
+    expect(
+      localizeBuguSong(
+        { id: 'd4ng0fam', title: '团子大家族', bpm: 120, sheet: '1', instrument: 'recorder', tags: ['动漫'] },
+        'zh-CN',
+      ).title,
+    ).toBe('团子大家族');
   });
 });

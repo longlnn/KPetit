@@ -62,11 +62,9 @@ impl kpetit_maa::EventSink for TauriEventSink {
         }
         match event {
             kpetit_maa::CoreEvent::AgentOutput { instance_id, stream, line } => {
-                debug_trace::push(serde_json::json!({
-                    "instance": instance_id, "source": "Agent", "stream": stream,
-                    "message": line.chars().take(1600).collect::<String>(),
-                    "truncated": line.chars().nth(1600).is_some()
-                }));
+                if let Some(entry) = debug_trace::agent_entry(instance_id, stream, line) {
+                    debug_trace::push(entry);
+                }
             }
             kpetit_maa::CoreEvent::StateChanged { instance_id, kind } => {
                 debug_trace::push(serde_json::json!({
@@ -145,13 +143,13 @@ impl kpetit_maa::EventSink for TauriEventSink {
                 "fertilizer-timer-changed",
                 self.0.emit("fertilizer-timer-changed", ()),
             ),
-            kpetit_maa::CoreEvent::CuisineRecordChanged => (
-                "cuisine-record-changed",
-                self.0.emit("cuisine-record-changed", ()),
+            kpetit_maa::CoreEvent::RecordsWritten => (
+                "records-written",
+                self.0.emit("records-written", ()),
             ),
-            kpetit_maa::CoreEvent::WishlistChanged => (
-                "wishlist-changed",
-                self.0.emit("wishlist-changed", ()),
+            kpetit_maa::CoreEvent::AccountRecordChanged => (
+                "account-record-changed",
+                self.0.emit("account-record-changed", ()),
             ),
             kpetit_maa::CoreEvent::IntegrityChanged => (
                 "integrity-changed",
@@ -500,6 +498,12 @@ pub fn run() {
                 qq_start,
                 qq_stats,
             ));
+            app.manage(kpetit_web::Inside::new(kpetit_web::Host {
+                aggregator: aggregator.clone(),
+                app_config: app_config.clone(),
+                maa_state: maa_state.clone(),
+                events: events.clone(),
+            }));
             app.manage(maa_state);
             if let Err(err) = app
                 .state::<commands::task_video::VideoHub>()
