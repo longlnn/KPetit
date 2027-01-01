@@ -29,6 +29,7 @@ import numpy as np
 
 from kpetit.agent.cooking.catalog import INVENTORY_TABS
 from kpetit.agent.cooking.ingredient_pictures import IngredientPictures
+from kpetit.agent.cooking.names import recipe_key
 from kpetit.agent.cooking.vision.ingredient_grid import (
     COLUMN_X,
     DETAIL_NAME_AREA,
@@ -53,7 +54,7 @@ from kpetit.agent.cooking.ingredients.l2.ingredient_list import MISREAD, Ingredi
 from kpetit.agent.cooking.ingredients.l2.stack_list import StackList
 from kpetit.agent.cooking.screen.l2.cooking_page import VK_ESCAPE
 
-TITLE_ROI = (100, 26, 260, 40)  # 需放入<类>, top left
+TITLE_ROI = (88, 22, 420, 46)  # 需放入<类> / Cần thêm <loại>, top left (widened for Vietnamese)
 # A slot that takes one ingredient opens a list titled 当前菜谱需要<名> instead (realtest 2026-12-20).
 TITLE_WORDS = ("需放入", "菜谱需要")
 BACK_HUD = (1222, 40)  # the arrow at the top right
@@ -314,8 +315,13 @@ class IngredientPicker:
         sx, sy = observation.scales
         x, y, w, h = TITLE_ROI
         roi = (round(x * sx), round(y * sy), round(w * sx), round(h * sy))
-        return any(word in text_key(hit.text) for hit in self._ops.read(observation.frame, roi, min_score=0.5)
-                   for word in TITLE_WORDS)
+        hits = self._ops.read(observation.frame, roi, min_score=0.5)
+        texts = [text_key(hit.text) for hit in hits]
+        if len(hits) > 1:
+            joined = text_key(" ".join(hit.text.strip() for hit in hits if hit.text.strip()))
+            if joined:
+                texts.append(joined)
+        return any(word in text for text in texts for word in TITLE_WORDS)
 
     def _templates(self, name: str, scales: tuple[float, float], badged: bool = False) -> list[_Template]:
         sx, sy = scales
@@ -518,8 +524,20 @@ class IngredientPicker:
         sx, sy = observation.scales
         hits = self._ops.read(observation.frame, (x, y, right - x, bottom - y), zoom=2.0,
                               width_scale=sy / sx, min_score=CARD_NAME_MIN)
-        labels = {text_key(hit.text).translate(MISREAD): hit.score for hit in hits}
-        if text_key(name).translate(MISREAD) not in labels:
+        labels: dict[str, float] = {}
+        for hit in hits:
+            for key in (recipe_key(hit.text), text_key(hit.text)):
+                k = key.translate(MISREAD)
+                if k:
+                    labels[k] = max(labels.get(k, 0.0), hit.score)
+        if len(hits) > 1:
+            joined_raw = " ".join(hit.text.strip() for hit in hits if hit.text.strip())
+            min_sc = min(hit.score for hit in hits)
+            for key in (recipe_key(joined_raw), text_key(joined_raw)):
+                k = key.translate(MISREAD)
+                if k:
+                    labels[k] = max(labels.get(k, 0.0), min_sc)
+        if text_key(name).translate(MISREAD) not in labels and recipe_key(name).translate(MISREAD) not in labels:
             actual = next((candidate for candidate in candidates
                            if labels.get(text_key(candidate).translate(MISREAD), 0.0) >= CARD_OTHER_MIN), None)
             if actual is None:

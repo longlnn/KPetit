@@ -1220,7 +1220,13 @@ class _ExploreSession:
 
     def texts(self, frame, roi, *, anchor="auto"):
         hits = ocr_roi(self.rt.ocr, frame=frame, roi=roi, anchor=anchor)
-        return [recipe_key(h.text) for h in hits if h.score >= .75]
+        strong = [h for h in hits if h.score >= .75]
+        out = [recipe_key(h.text) for h in strong]
+        if len(strong) > 1:
+            joined = recipe_key(" ".join(h.text.strip() for h in strong if h.text.strip()))
+            if joined and joined not in out:
+                out.append(joined)
+        return out
 
     def enlarged_text(self, frame, roi, *, width_scale=1.0):
         x, y, w, h = roi
@@ -1234,14 +1240,19 @@ class _ExploreSession:
         return self.enlarged_text(panel, roi, width_scale=sx)
 
     def selected(self, frame):
-        roi = dish_title_roi((450, 173, 230, 51), *display_scales(self.rt))
+        roi = dish_title_roi((420, 165, 310, 62), *display_scales(self.rt))
         hits = ocr_roi(self.rt.ocr, frame=frame, roi=roi, anchor="world")
-        raw = recipe_title_from_hits([h for h in hits if h.score >= .75])
+        strong = [h for h in hits if h.score >= .75]
+        raw = recipe_title_from_hits(strong)
         name = recipe_key(raw)
         if name in self.recipes:
             return name
-        lines = [recipe_key(h.text) for h in hits if h.score >= .75]
+        lines = [recipe_key(h.text) for h in strong]
         name = next((n for n in lines if n in self.recipes), None)
+        if not name and len(strong) >= 2:
+            spaced = recipe_key(" ".join(h.text.strip() for h in strong if h.text.strip()))
+            if spaced in self.recipes:
+                name = spaced
         if not name and len(lines) == 2:
             # Japanese dish titles can wrap; accept only a verified exact recipe key.
             joined = recipe_key("".join(lines))
@@ -1291,16 +1302,16 @@ class _ExploreSession:
         return None
 
     def free_screen(self, frame):
-        return any(label in self.texts(frame, (65, 654, 153, 44))
+        return any(label in text for text in self.texts(frame, (55, 650, 235, 50))
                    for label in ("退出自由烹饪", "フリーモード終了"))
 
     def inventory_category(self, frame):
-        roi = (99, 111, 145, 29) if self.free_target or self.batch else (99, 181, 145, 29)
+        roi = (92, 108, 225, 34) if self.free_target or self.batch else (92, 178, 225, 34)
         return self.inventory_text(inventory_view(frame, display_scales(self.rt)), roi)
 
     def appliance(self, frame):
         sx, sy = display_scales(self.rt)
-        roi = (panel_x(776, sx), 720-round(70*sy), round(100*sx), round(43*sy))
+        roi = (panel_x(748, sx), 720-round(72*sy), round(165*sx), round(46*sy))
         aliases = {recipe_key("鍋"): APPLIANCES["pot"],
                    recipe_key("オーブン"): APPLIANCES["oven"],
                    recipe_key("ミキサー"): APPLIANCES["juicer"]}
@@ -1368,8 +1379,8 @@ class _ExploreSession:
         return *ready, lines, frame
 
     def is_catalog(self, frame):
-        labels = self.texts(frame, (1038, 12, 115, 35))
-        return any(label in labels for label in ("烹饪能力", "料理スキル"))
+        labels = self.texts(frame, (1010, 10, 200, 42))
+        return any(label in text for text in labels for label in ("烹饪能力", "料理スキル"))
 
     def snapshot(self):
         if self.rt.stopped or self.evidence >= 5:

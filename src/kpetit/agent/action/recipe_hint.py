@@ -19,10 +19,10 @@ from kpetit.agent.navigation.models import NavigationError
 from kpetit.agent.navigation.controller import is_win32_controller_info
 from kpetit.agent.recipe_survey import read_exploration_picker
 from kpetit.agent.registration import agent_action
-from kpetit.agent.zh_text import normalize_zh_recipe_name
+from kpetit.agent.zh_text import normalize_zh_ocr, normalize_zh_recipe_name
 
 
-TITLE_ROI = (475, 175, 195, 48)
+TITLE_ROI = (420, 165, 310, 62)
 APPLIANCES = {"pot": "煮锅", "oven": "烤箱", "juicer": "榨汁机"}
 QUALITY = {"purple": "特优（紫色）", "gold": "顶级（金色）"}
 
@@ -219,22 +219,36 @@ JA_DISPLAY_NAMES = {v: k for k, v in JA_RECIPE_NAMES.items()}
 
 
 def recipe_key(text: str) -> str:
+    """Normalize Japanese, Traditional/Simplified Chinese, and Vietnamese dish/UI labels."""
     cleaned = _recipe_text_key(text)
-    return JA_RECIPE_ALIASES.get(cleaned, normalize_zh_recipe_name(cleaned))
+    if cleaned in JA_RECIPE_ALIASES:
+        return JA_RECIPE_ALIASES[cleaned]
+    nfkc = unicodedata.normalize("NFKC", text)
+    normalized_recipe = normalize_zh_recipe_name(nfkc)
+    if normalized_recipe != nfkc:
+        return _recipe_text_key(normalized_recipe)
+    normalized_ui = normalize_zh_ocr(nfkc)
+    if normalized_ui != nfkc:
+        return _recipe_text_key(normalized_ui)
+    return normalize_zh_recipe_name(cleaned)
 
 
 def recipe_title_from_hits(hits) -> str:
-    """Combine two OCR lines only when the full Japanese title is verified."""
+    """Combine OCR lines when the full Japanese or Vietnamese title is verified."""
     if not hits:
         return ""
     strong = [h for h in hits if h.score >= .75]
     for h in strong:
         if _recipe_text_key(h.text) in JA_RECIPE_ALIASES:
             return cast(str, h.text)
-    if len(strong) == 2:
-        joined = "".join(h.text for h in sorted(strong, key=lambda h: (getattr(h, "box", (0, 0))[1], getattr(h, "box", (0, 0))[0])))
+    if len(strong) >= 2:
+        ordered = sorted(strong, key=lambda h: (getattr(h, "box", (0, 0))[1], getattr(h, "box", (0, 0))[0]))
+        joined = "".join(h.text for h in ordered)
         if _recipe_text_key(joined) in JA_RECIPE_ALIASES:
             return cast(str, joined)
+        spaced = " ".join(h.text.strip() for h in ordered if h.text.strip())
+        if spaced:
+            return spaced
     return cast(str, max(hits, key=lambda hit: hit.score).text)
 
 

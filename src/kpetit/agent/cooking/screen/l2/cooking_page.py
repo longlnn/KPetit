@@ -21,9 +21,9 @@ from kpetit.agent.cooking.screen.l2.selected_dish import explore_button
 
 VK_ESCAPE = 27
 
-MODE_ROI = (65, 654, 153, 44)  # bottom-left button text, HUD anchored
-RECIPE_LIST_ROI = (1038, 12, 115, 35)  # 烹饪能力, top right, HUD anchored
-EXPLORE_ROI = (128, 14, 96, 28)  # 探索菜肴 over the dish name on the 探索菜肴 page, top left
+MODE_ROI = (55, 650, 235, 50)  # bottom-left button text, HUD anchored (widened for Vietnamese)
+RECIPE_LIST_ROI = (1010, 10, 200, 42)  # 烹饪能力 / Kỹ năng nấu ăn, top right, HUD anchored
+EXPLORE_ROI = (110, 12, 235, 36)  # 探索菜肴 / Khám phá món ăn, top left
 MODE_BUTTON = (36, 34)  # x, distance from the bottom edge
 EXPLORE_BACK = (1220, 39)  # the back arrow of the 探索菜肴 page, top right (x HUD anchored)
 
@@ -44,8 +44,18 @@ LIST_LAYOUTS = {
 
 
 # ── what tells the page ─────────────────────────────────────────────────
+def _read_keys(ops: BasicOps, observation: Observation, roi: tuple[int, int, int, int]) -> list[str]:
+    hits = ops.read(observation.frame, roi)
+    texts = [text_key(hit.text) for hit in hits]
+    if len(hits) > 1:
+        joined = text_key(" ".join(hit.text.strip() for hit in hits if hit.text.strip()))
+        if joined and joined not in texts:
+            texts.append(joined)
+    return texts
+
+
 def _reads(ops: BasicOps, observation: Observation, roi: tuple[int, int, int, int], word: str) -> bool:
-    return any(word in text_key(hit.text) for hit in ops.read(observation.frame, roi))
+    return any(word in text for text in _read_keys(ops, observation, roi))
 
 
 def _recipe_list_open(ops: BasicOps, observation: Observation) -> bool:
@@ -58,8 +68,11 @@ def _open_page(ops: BasicOps, observation: Observation) -> Page | None:
     sx, sy = observation.scales
     x, y, w, h = MODE_ROI
     # x from the left edge, y from the bottom edge.
-    button = [text_key(hit.text) for hit in ops.read(
-        observation.frame, (round(x * sx), 720 - round((720 - y) * sy), round(w * sx), round(h * sy)))]
+    button = _read_keys(
+        ops,
+        observation,
+        (round(x * sx), 720 - round((720 - y) * sy), round(w * sx), round(h * sy)),
+    )
     if any("退出自由烹饪" in text for text in button):
         return Page.FREE
     if any("自由烹饪" in text for text in button) or _recipe_list_open(ops, observation):

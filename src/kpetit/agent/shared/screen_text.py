@@ -39,6 +39,11 @@ def middle(line: Line) -> tuple[int, int] | None:
 
 
 def says(lines: Sequence[Line], words: Sequence[str]) -> bool:
-    """Whether one of the ``words`` stands in one of the lines."""
+    """Whether one of the ``words`` stands in one of the lines (or across space-joined lines)."""
     wanted = [folded(word) for word in words]
-    return any(word in text for text in (folded(line.text) for line in lines) for word in wanted)
+    texts = [folded(line.text) for line in lines]
+    if len(lines) > 1:
+        joined = folded(" ".join(line.text.strip() for line in lines if line.text.strip()))
+        if joined:
+            texts.append(joined)
+    return any(word in text for text in texts for word in wanted)

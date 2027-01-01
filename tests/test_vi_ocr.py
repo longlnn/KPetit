@@ -158,6 +158,29 @@ class ViOcrTests(unittest.TestCase):
         self.assertIn("菜谱需要", normalize_zh_ocr("Công thức cần Cá Chép"))
         self.assertEqual(normalize_zh_ocr("Khám phá thành công"), "探索成功")
         self.assertIn("第一次做出", normalize_zh_ocr("Lần đầu nấu được Bánh Quy Đám Mây"))
+        # Verify multi-box Vietnamese screen text & ResultPage.names (Python 3.12 + cv2 runtime)
+        try:
+            from types import SimpleNamespace
+            from kpetit.agent.cooking.start.l2.start import ResultPage
+            from kpetit.agent.layers.l1.ops import text_key
+            from kpetit.agent.shared.screen_text import says
+        except (ModuleNotFoundError, SyntaxError):
+            pass
+        else:
+            self.assertTrue(
+                says(
+                    [SimpleNamespace(text="Nhấn vào chỗ bất kỳ"), SimpleNamespace(text="để tiếp tục")],  # type: ignore[list-item]
+                    ("点击屏幕继续",),
+                )
+            )
+            self.assertTrue(
+                says(
+                    [SimpleNamespace(text="Nhận được"), SimpleNamespace(text="vật phẩm")],  # type: ignore[list-item]
+                    ("获得物品",),
+                )
+            )
+            page = ResultPage("first_cook", (640, 610), text_key("Lần đầu nấu được Bánh Quy Đám Mây"))
+            self.assertTrue(page.names("云朵小饼干"))
 
 
 if __name__ == "__main__":

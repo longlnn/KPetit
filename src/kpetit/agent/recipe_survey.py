@@ -7,8 +7,8 @@ import cv2
 from kpetit.agent.zh_text import normalize_zh_ocr
 
 
-PICKER_LABEL_ROI = (129, 10, 98, 27)
-PICKER_NAME_ROI = (130, 39, 238, 35)
+PICKER_LABEL_ROI = (110, 10, 230, 34)
+PICKER_NAME_ROI = (115, 38, 340, 40)
 
 
 def read_exploration_picker(read_roi, *, japanese_only=False):
@@ -39,13 +39,13 @@ def read_card(frame, vision, read_text):
         if dish:
             return dish, "待探索"
         # Ingredient pickers and free cooking share the cook button.
-        label = read_text(frame[652:706, 80:218])
+        label = read_text(frame[650:706, 55:290])
         if "切换至自由烹饪" not in "".join(normalize_zh_ocr(label).split()):
             return None
         state = "已掌握"
     else:
         return None
-    name = read_text(frame[175:223, 475:670]).strip()
+    name = read_text(frame[165:227, 420:730]).strip()
     return (name, state) if name else None
 
 

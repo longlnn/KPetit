@@ -24,6 +24,7 @@ import numpy as np
 
 from kpetit.agent.cooking.catalog import INVENTORY_TABS
 from kpetit.agent.cooking.ingredient_pictures import IngredientPictures
+from kpetit.agent.cooking.names import recipe_key
 from kpetit.agent.cooking.ingredients.l2.stack_list import StackList
 from kpetit.agent.cooking.screen.l2.cooking_page import CookingPages
 from kpetit.agent.cooking.vision.ingredient_grid import (
@@ -343,7 +344,8 @@ class IngredientListVision:
     def category(self, observation: Observation) -> str:
         hits = self._ops.read(observation.panel(), self.layout.category_roi, zoom=2.0,
                               width_scale=observation.scales[0])
-        return next((text_key(hit.text) for hit in hits), "")
+        joined = " ".join(hit.text.strip() for hit in hits if hit.text.strip())
+        return text_key(joined) if joined else ""
 
     def _count(self, panel: Frame, center: tuple[int, int], width_scale: float) -> tuple[int | None, bool | None, bool]:
         """Stack size, the no-digit check and whether OCR read the number outright.
@@ -419,12 +421,17 @@ class IngredientListVision:
         return PageCells(tuple(cells), selected)
 
     def card_name(self, observation: Observation) -> str:
-        """The name on the card of the stack just selected, as ``text_key`` gives it; "" without one."""
+        """The name on the card of the stack just selected, as ``recipe_key`` / ``text_key`` gives it; "" without one."""
         (left, top), (right, bottom) = (observation.panel_point(*DETAIL_NAME_AREA[i:i + 2]) for i in (0, 2))
         sx, sy = observation.scales
         hits = self._ops.read(observation.frame, (left, top, right - left, bottom - top), zoom=2.0,
                               width_scale=sy / sx, min_score=0.3)
-        return next((key for hit in hits if (key := text_key(hit.text))), "")
+        joined = " ".join(hit.text.strip() for hit in hits if hit.text.strip())
+        if joined:
+            key = recipe_key(joined) or text_key(joined)
+            if key:
+                return key
+        return next((key for hit in hits if (key := recipe_key(hit.text) or text_key(hit.text))), "")
 
     # ── commands and closed-loop actions ───────────────────────────────
     def _check(self) -> None:

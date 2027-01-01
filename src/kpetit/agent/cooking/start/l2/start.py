@@ -42,6 +42,8 @@ from kpetit.agent.shared.reward_page import shows_reward
 from kpetit.agent.task_control import TaskStopped
 
 from kpetit.agent.cooking.screen.l2.cooking_page import VK_ESCAPE, CookingPages, Page
+from kpetit.agent.cooking.screen.l2.selected_dish import explore_button
+from kpetit.agent.cooking.vision.warning import HQ_CANCEL_ROI, HQ_TITLE_ROI
 
 # Short upper-centre toast, visible during the animation even when the menu is gone.
 BACKPACK_TOAST_ROI = (365, 115, 550, 135)
@@ -53,10 +55,10 @@ SKIP_COOLDOWN = 0.18
 SKIP_COOLDOWN_SCREENSHOT = 0.60  # the skip icon lingers while the result opens
 REWARD_COOLDOWN = 0.40
 STAGE2_COOLDOWN = 0.06
-SUCCESS_ROI = (28, 26, 190, 65)  # 探索成功, top left
-SUCCESS_TITLE_ROI = (129, 156, 309, 47)
+SUCCESS_ROI = (20, 20, 320, 72)  # 探索成功 / Khám phá thành công, top left
+SUCCESS_TITLE_ROI = (110, 152, 420, 56)
 SUCCESS_CONTINUE = (970, 420)
-FIRST_COOK_ROI = (352, 539, 575, 50)  # 第一次做出了<菜>！ (the game also puts 了 after the name)
+FIRST_COOK_ROI = (240, 534, 800, 60)  # 第一次做出了<菜>！ / Lần đầu nấu được <món>!
 FIRST_COOK_CONTINUE = (640, 610)
 FIRST_COOK_WORD = "第一次做出"
 
@@ -77,7 +79,7 @@ class ResultPage:
         if self.kind == "success":
             return self.text == key
         if self.kind == "first_cook":
-            return self.text in (f"{FIRST_COOK_WORD}了{key}", f"{FIRST_COOK_WORD}{key}了")
+            return self.text in (f"{FIRST_COOK_WORD}{key}", f"{FIRST_COOK_WORD}了{key}", f"{FIRST_COOK_WORD}{key}了")
         return False
 
     @property
@@ -209,7 +211,27 @@ class StartVision:
         """What the game asks over the cooking screen, whichever question it is. ``structural`` also accepts the dialog's
         frame alone, for the moments after a click when its text is still fading."""
         self._use(observation)
-        return self.vision.detect_question(observation.frame, allow_structural_fallback=structural)
+        hit = self.vision.detect_question(observation.frame, allow_structural_fallback=structural)
+        if hit is not None or structural:
+            return hit
+        # Localized (Vietnamese) HQ warning dialog keeps the exact dark header + cream body +
+        # dual dark buttons layout. Confirm via OCR when structural bands match.
+        cand = self.vision.detect_question(observation.frame, allow_structural_fallback=True)
+        if cand is None:
+            return None
+        panel_roi_fn = getattr(self.vision, "panel_roi", None)
+        read_fn = getattr(self._ops, "read", None)
+        if not callable(panel_roi_fn) or not callable(read_fn):
+            return None
+        for base_roi, keywords in ((HQ_TITLE_ROI, ("高品质",)), (HQ_CANCEL_ROI, ("取消", "开始烹饪"))):
+            roi_val = panel_roi_fn(base_roi, vertical_anchors=(360,))
+            if not isinstance(roi_val, tuple) or len(roi_val) != 4:
+                continue
+            hits = read_fn(observation.frame, roi_val, min_score=0.0, anchor="world")
+            joined = text_key(" ".join(h.text.strip() for h in hits if getattr(h, "text", "").strip()))
+            if any(kw in joined for kw in keywords):
+                return cand
+        return None
 
     def click(self, observation: Observation, point: tuple[int, int], *, delay: float = 0.35) -> Command:
         """Click ``point``, decided on ``observation``. Stale: nothing was sent; look again."""
@@ -260,17 +282,20 @@ class StartVision:
         reward = self.vision.detect_reward(frame)
         if reward is not None:
             return ResultPage("reward", reward.click_point)
-        if button is not None or self.vision.detect_explore_button(frame) is not None:
+        if button is not None or self.vision.detect_explore_button(frame) is not None or explore_button(self._ops, observation) is not None:
             return None
         if shows_reward(frame, observation.scales, self._ops.read):
             return ResultPage("reward", SAFE_CONTINUE_CLICK)
 
-        def read(roi: tuple[int, int, int, int]) -> str:
+        def read_ui(roi: tuple[int, int, int, int]) -> str:
+            return text_key(" ".join(hit.text.strip() for hit in self._ops.read(frame, roi, anchor="auto") if hit.text.strip()))
+
+        def read_dish(roi: tuple[int, int, int, int]) -> str:
             return recipe_key(" ".join(hit.text.strip() for hit in self._ops.read(frame, roi, anchor="auto") if hit.text.strip()))
 
-        if "探索成功" in read(SUCCESS_ROI):
-            return ResultPage("success", SUCCESS_CONTINUE, read(SUCCESS_TITLE_ROI))
-        message = read(FIRST_COOK_ROI)
+        if "探索成功" in read_ui(SUCCESS_ROI):
+            return ResultPage("success", SUCCESS_CONTINUE, read_dish(SUCCESS_TITLE_ROI))
+        message = read_ui(FIRST_COOK_ROI)
         if message.startswith(FIRST_COOK_WORD):
             return ResultPage("first_cook", FIRST_COOK_CONTINUE, message)
         return None
@@ -281,8 +306,10 @@ class StartVision:
 
     def backpack_full(self, observation: Observation) -> bool:
         hits = self._ops.read(observation.frame, BACKPACK_TOAST_ROI, min_score=0.0, anchor="auto")
-        text = "".join("".join(hit.text for hit in hits).split()).casefold()
-        return any(phrase in text for phrase in BACKPACK_PHRASES)
+        joined_raw = " ".join(hit.text.strip() for hit in hits if hit.text.strip())
+        compact_raw = "".join(joined_raw.split()).casefold()
+        normalized = text_key(joined_raw)
+        return any(phrase in compact_raw or phrase in normalized for phrase in BACKPACK_PHRASES)
 
     # ── past them, one at a time ────────────────────────────────────────
     def escape(self) -> Command:

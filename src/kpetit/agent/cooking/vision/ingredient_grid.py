@@ -27,8 +27,8 @@ LIST_AREA = (79, 136, 377, 658)  # left, top, right, bottom
 TRACK_X = 385
 TRACK_TOP, TRACK_BOTTOM = 140, 616
 STRIP_TOP, STRIP_BOTTOM, STRIP_FIRST = 133, 596, 180
-CATEGORY_ROI = (99, 111, 145, 29)
-DETAIL_NAME_AREA = (422, 193, 655, 231)  # panel corners of the name on the selected stack's card
+CATEGORY_ROI = (92, 108, 225, 34)
+DETAIL_NAME_AREA = (422, 193, 700, 231)  # panel corners of the name on the selected stack's card
 GIANT_WORDS = ("巨型", "巨大", "特大")
 # The list grid (720p panel coordinates), measured on recordings of the 全部 list: four columns,
 # rows 171, 241, 310, 380, 449, 519, 589 at the top of the list, rings about 58 px across, and 57 pitches

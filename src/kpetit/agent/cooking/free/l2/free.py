@@ -37,6 +37,7 @@ from kpetit.agent.cooking.vision.slots import RARITY_RANK
 from kpetit.agent.game_view import panel_x
 from kpetit.agent.img_types import Frame
 from kpetit.agent.layers.l1 import BasicOps, Command, Observation, Sent
+from kpetit.agent.layers.l1.ops import text_key
 from kpetit.agent.layers.l2.closed_loop import DetectionFailed, aim
 from kpetit.agent.task_control import TaskStopped
 
@@ -51,8 +52,8 @@ TOOL_CENTERS = {"pot": 767, "oven": 856, "juicer": 945}
 TOOL_BADGE_DX, TOOL_BADGE_Y, TOOL_BADGE_HALF = 35, 201, 18
 TOOL_ITEM_Y = 170
 TOOL_TOGGLE = (827, 54)
-APPLIANCE_ROI = (776, 70, 100, 43)  # the selected tool's name under the strip (panel x, y from the bottom)
-REJECTION_ROI = (510, 164, 263, 35)  # <食材>无法放入<厨具>中哦
+APPLIANCE_ROI = (748, 72, 165, 46)  # the selected tool's name under the strip (widened for Vietnamese)
+REJECTION_ROI = (380, 158, 520, 44)  # <食材>无法放入<厨具>中哦 / <nguyên liệu> không thể cho vào <dụng cụ>
 REJECTION_WORD = "无法放入"
 TRAY_HALF = 48  # half the square around a tray unit, restored to reference size
 TAP_AWAY = (900, 650)  # an empty spot right of the list (panel px), for a page any click closes
@@ -159,8 +160,15 @@ class FreeCookingVision(StartVision):
         sx, sy = observation.scales
         x, y, w, h = APPLIANCE_ROI
         roi = (panel_x(x, sx), 720 - round(y * sy), round(w * sx), round(h * sy))
-        texts = [recipe_key(hit.text) for hit in self._ops.read(observation.frame, roi)]
-        matches = [tool for tool, label in APPLIANCES.items() if label in texts]
+        hits = self._ops.read(observation.frame, roi)
+        raw_joined = " ".join(hit.text.strip() for hit in hits if hit.text.strip())
+        candidates = [
+            *(text_key(hit.text) for hit in hits),
+            *(recipe_key(hit.text) for hit in hits),
+            text_key(raw_joined),
+            recipe_key(raw_joined),
+        ]
+        matches = [tool for tool, label in APPLIANCES.items() if any(label in t for t in candidates if t)]
         return matches[0] if len(matches) == 1 else None
 
     def tool_menu(self, observation: Observation) -> str | None:
@@ -191,11 +199,20 @@ class FreeCookingVision(StartVision):
         return [stack for _, stack in self._picker.badges(observation)]
 
     def rejection(self, observation: Observation) -> str | None:
-        """The ingredient named in ``<食材>无法放入<厨具>``, or None."""
-        text = recipe_key("".join(hit.text for hit in self._ops.read(observation.frame, REJECTION_ROI, anchor="auto")))
-        item, separator, tail = text.partition(REJECTION_WORD)
-        if separator and item and any(tail.startswith(label) for label in APPLIANCES.values()):
-            return item
+        """The ingredient named in ``<食材>无法放入<厨具>`` (or Vietnamese equivalent), or None."""
+        hits = self._ops.read(observation.frame, REJECTION_ROI, anchor="auto")
+        raw = " ".join(hit.text.strip() for hit in hits if hit.text.strip())
+        for text in (recipe_key(raw), text_key(raw)):
+            item, separator, tail = text.partition(REJECTION_WORD)
+            if separator and item and any(tail.startswith(label) for label in APPLIANCES.values()):
+                return item
+            if separator and any(label in tail for label in APPLIANCES.values()):
+                # Vietnamese phrase normalization emits "无法放入 <appliance> <item>"
+                for label in APPLIANCES.values():
+                    if label in tail:
+                        rest = tail.replace(label, "", 1).strip()
+                        if rest:
+                            return rest
         return None
 
     @property

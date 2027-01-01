@@ -16,15 +16,23 @@ from kpetit.agent.template_detector import TemplateDetector, TemplateHit, best_m
 COOK_START_BTN_ROI = (1030, 632, 230, 72)
 
 COOK_START_CC_THRESHOLD = 0.72
+START_FORK_WIDTH = 32
+START_FORK_CC_THRESHOLD = 0.85
+START_FORK_MAX_ERROR = 0.08
+EXPLORE_BADGE_WIDTH = 34
+EXPLORE_BADGE_CC_THRESHOLD = 0.85
+EXPLORE_BADGE_MAX_ERROR = 0.08
 DISABLED_FORK_WIDTH = 30
 DISABLED_FORK_CC_THRESHOLD = 0.88
 DISABLED_FORK_MAX_ERROR = 0.045
 COOK_START_YELLOW_MIN_RATIO = 0.45
+COOK_START_LOCALIZED_YELLOW_MIN_RATIO = 0.35
 COOK_START_YELLOW_MIN_SAT = 75
 COOK_START_DIMMED_MIN_SAT = 65
 COOK_START_DIMMED_MIN_VAL = 45
 COOK_START_BRIGHT_MIN_VAL = 190
 COOK_EXPLORE_CC_THRESHOLD = 0.72
+COOK_EXPLORE_LOCALIZED_TEAL_MIN_RATIO = 0.35
 
 
 @dataclass(frozen=True)
@@ -89,7 +97,7 @@ class CookButtons(TemplateDetector):
         crop_bgr = frame[ry : ry + rh, rx : rx + rw]
         crop_gray = cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2GRAY)
 
-        starts = ((kind, self._scaled(raw)) for kind, raw in self._starts)
+        starts = [(kind, self._scaled(raw)) for kind, raw in self._starts]
         (best_cc, lx, ly), best_kind, best_tpl = max(
             ((best_match(crop_gray, tpl), kind, tpl) for kind, tpl in starts),
             key=lambda hit: hit[0][0],
@@ -119,6 +127,48 @@ class CookButtons(TemplateDetector):
                 kind=best_kind,
                 dimmed_yellow_ratio=dimmed_yellow_ratio,
             )
+
+        # Localized (Vietnamese, etc.) start buttons share the same left fork-in-plate icon
+        # and yellow pill fill even when the button text differs from CN/EN templates.
+        fork_width = max(1, round(START_FORK_WIDTH * self.horizontal_scale()))
+        for kind, tpl in starts:
+            th, tw = tpl.shape[:2]
+            if tw <= fork_width or rw < tw or rh < th:
+                continue
+            fork = tpl[:, :fork_width]
+            f_score, flx, fly = best_match(crop_gray[:, : rw - tw + fork_width], fork)
+            if f_score < START_FORK_CC_THRESHOLD:
+                continue
+            badge = crop_gray[fly : fly + th, flx : flx + fork_width]
+            if badge.shape[:2] != fork.shape[:2]:
+                continue
+            f_err = cv2.matchTemplate(badge, fork, cv2.TM_SQDIFF_NORMED)
+            if float(f_err[0, 0]) > START_FORK_MAX_ERROR:
+                continue
+            patch_bgr = crop_bgr[fly : fly + th, flx : min(rw, flx + tw)]
+            hsv = cv2.cvtColor(patch_bgr, cv2.COLOR_BGR2HSV)
+            hue_ok = (hsv[:, :, 0] >= 15) & (hsv[:, :, 0] <= 32)
+            yellow = hue_ok & (hsv[:, :, 1] >= COOK_START_YELLOW_MIN_SAT) & (hsv[:, :, 2] >= COOK_START_BRIGHT_MIN_VAL)
+            dimmed_yellow = (
+                hue_ok
+                & (hsv[:, :, 1] >= COOK_START_DIMMED_MIN_SAT)
+                & (hsv[:, :, 2] >= COOK_START_DIMMED_MIN_VAL)
+                & (hsv[:, :, 2] < COOK_START_BRIGHT_MIN_VAL)
+            )
+            yellow_ratio = float(yellow.mean())
+            dimmed_yellow_ratio = float(dimmed_yellow.mean())
+            if (yellow_ratio + dimmed_yellow_ratio) >= COOK_START_LOCALIZED_YELLOW_MIN_RATIO:
+                abs_x = rx + flx
+                abs_y = ry + fly
+                return CookStartButton(
+                    click_point=(int(abs_x + tw // 2), int(abs_y + th // 2)),
+                    box=(abs_x, abs_y, tw, th),
+                    score=f_score,
+                    yellow_ratio=yellow_ratio,
+                    enabled=yellow_ratio >= COOK_START_LOCALIZED_YELLOW_MIN_RATIO,
+                    kind=kind,
+                    dimmed_yellow_ratio=dimmed_yellow_ratio,
+                )
 
         if not self._insufficient:
             return None
@@ -161,12 +211,52 @@ class CookButtons(TemplateDetector):
 
         crop_bgr = frame[ry : ry + rh, rx : rx + rw]
         crop_gray = cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2GRAY)
+        scaled_explores = [self._scaled(tpl) for tpl in self._explore]
         (cc, lx, ly), template = max(
-            ((best_match(crop_gray, tpl), tpl) for tpl in map(self._scaled, self._explore)),
+            ((best_match(crop_gray, tpl), tpl) for tpl in scaled_explores),
             key=lambda hit: hit[0][0],
         )
         if cc < COOK_EXPLORE_CC_THRESHOLD:
-            return None
+            # Localized (Vietnamese, etc.) explore buttons share the left `?` icon and teal pill.
+            badge_width = max(1, round(EXPLORE_BADGE_WIDTH * self.horizontal_scale()))
+            matched_localized: tuple[float, int, int, Frame, float] | None = None
+            for tpl in scaled_explores:
+                th, tw = tpl.shape[:2]
+                if tw <= badge_width or rw < tw or rh < th:
+                    continue
+                badge_tpl = tpl[:, :badge_width]
+                b_score, blx, bly = best_match(crop_gray[:, : rw - tw + badge_width], badge_tpl)
+                if b_score < EXPLORE_BADGE_CC_THRESHOLD:
+                    continue
+                badge_patch = crop_gray[bly : bly + th, blx : blx + badge_width]
+                if badge_patch.shape[:2] != badge_tpl.shape[:2]:
+                    continue
+                b_err = cv2.matchTemplate(badge_patch, badge_tpl, cv2.TM_SQDIFF_NORMED)
+                if float(b_err[0, 0]) > EXPLORE_BADGE_MAX_ERROR:
+                    continue
+                patch_bgr = crop_bgr[bly : bly + th, blx : min(rw, blx + tw)]
+                hsv = cv2.cvtColor(patch_bgr, cv2.COLOR_BGR2HSV)
+                teal_ratio = float(
+                    ((hsv[:, :, 0] >= 78) & (hsv[:, :, 0] <= 108) & (hsv[:, :, 1] >= 75) & (hsv[:, :, 2] >= 110)).mean()
+                )
+                if teal_ratio >= COOK_EXPLORE_LOCALIZED_TEAL_MIN_RATIO:
+                    if matched_localized is None or b_score > matched_localized[0]:
+                        matched_localized = (b_score, blx, bly, tpl, teal_ratio)
+            if matched_localized is None:
+                return None
+            cc, lx, ly, template, teal_score = matched_localized
+            th, tw = template.shape[:2]
+            abs_x = rx + lx
+            abs_y = ry + ly
+            video_annotations.publish_frame_boxes(
+                frame, ((abs_x, abs_y, tw, th),), label=video_annotations.Label.BUTTON, scores=(cc,),
+            )
+            return TemplateHit(
+                kind="explore_menu",
+                click_point=(int(abs_x + tw // 2), int(abs_y + th // 2)),
+                primary_score=cc,
+                secondary_score=teal_score,
+            )
 
         th, tw = template.shape[:2]
         patch_bgr = crop_bgr[ly : ly + th, lx : lx + tw]

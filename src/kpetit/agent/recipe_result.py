@@ -24,20 +24,20 @@ def result_page(vision, frame, texts, name):
         return "料理スキルアップ", (640, 676), False
     if vision.detect_cook_button(frame) or vision.detect_explore_button(frame):
         return None
-    heading = texts(frame, (28, 26, 190, 65))
-    if "探索成功" in heading:
-        title = "".join(texts(frame, (129, 156, 309, 47)))
-        return "探索成功", (970, 420), recipe_key(name) == title
+    heading = texts(frame, (20, 20, 320, 72))
+    if any("探索成功" in h for h in heading):
+        title = "".join(texts(frame, (110, 152, 420, 56)))
+        return "探索成功", (970, 420), recipe_key(name) in title
     if "料理成功" in heading and "料理探求" in texts(frame, (129, 135, 105, 25)):
         # Japanese result shows the same dedicated exploration banner, then
         # the localized title. Require the expected recipe, never only success.
         title = recipe_key("".join(texts(frame, (129, 157, 325, 45))))
         return "料理成功", (970, 420), recipe_key(name) == title
-    message = recipe_key("".join(texts(frame, (352, 539, 575, 50))))
-    # The game places 了 either before or after the dish name.
+    message = recipe_key(" ".join(texts(frame, (240, 534, 800, 60))))
+    # The game places 了 either before or after the dish name (Vietnamese omits 了).
     if message.startswith("第一次做出"):
         dish = recipe_key(name)
-        if dish and message in (f"第一次做出了{dish}", f"第一次做出{dish}了"):
+        if dish and message in (f"第一次做出{dish}", f"第一次做出了{dish}", f"第一次做出{dish}了"):
             return "首次制作", (640, 610), True
         return "非预期料理", (640, 610), False
     # OCR may include the next description line in a taller crop. Match only
@@ -68,6 +68,9 @@ def result_page(vision, frame, texts, name):
         return "初回制作", (640, 610), False
     # Both the title and the continue prompt must appear together. This fallback
     # is only used while settling a confirmed cooking submission.
+    if (any("获得物品" in t or "恭喜获得" in t for t in texts(frame, (420, 105, 440, 100)))
+            and any("点击屏幕继续" in t or "点击继续" in t for t in texts(frame, (340, 555, 600, 155)))):
+        return "获得物品", (640, 658), False
     if (recipe_key("アイテムゲット") in texts(frame, (510, 146, 260, 48))
             and recipe_key("画面を押して続ける") in texts(frame, (530, 630, 220, 48))):
         return "アイテムゲット", (640, 658), False

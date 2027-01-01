@@ -52,8 +52,8 @@ TAB_Y = 50
 # The open tab draws its label beside its icon, so the icons right of it sit where CATALOG_TABS
 # has them and the ones left of it close up from the left edge (宴客 open: 简单 80, 招牌 132; 2026-12-20).
 TAB_ICON_LEFT, TAB_ICON_STEP = 80, 52
-LABEL_ROI = (0, 33, 62, 24)  # x comes from the tab
-COUNT_ROI = (0, 55, 62, 18)
+LABEL_ROI = (0, 30, 128, 30)  # x comes from the tab (widened for Vietnamese tab names)
+COUNT_ROI = (0, 54, 108, 22)
 LEVEL_ROI = (994, 29, 36, 26)  # the number in the Lv badge, top right
 PENDING = "pending"  # 待掌握: known recipe that was never cooked
 CARD_SLACK = 8  # px a card's centre may differ between two pictures of a list that did not move
@@ -150,7 +150,9 @@ class RecipeListVision:
             _, y, w, h = base
             return round(label_x * sx), round(y * sy), round(w * sx), round(h * sy)
 
-        is_open = any(label in text_key(text) for text in self._read(observation, roi(LABEL_ROI)))
+        label_texts = self._read(observation, roi(LABEL_ROI))
+        joined_label = text_key(" ".join(t.strip() for t in label_texts if t.strip()))
+        is_open = (label in joined_label) or any(label in text_key(text) for text in label_texts)
         counts = next(filter(None, map(parse_count, self._read(observation, roi(COUNT_ROI)))), None)
         return is_open, counts
 
