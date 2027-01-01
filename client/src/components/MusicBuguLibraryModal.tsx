@@ -6,9 +6,11 @@ import {
   CircleAlert,
   ExternalLink,
   Guitar,
+  LayoutGrid,
   Loader2,
   RefreshCw,
   Search,
+  Sparkles,
 } from 'lucide-react';
 import { DialogFrame } from '@/components/ui/DialogFrame';
 import { openExternalUrl } from '@/components/aggregator/aggregatorUtils';
@@ -22,10 +24,12 @@ import {
   type BuguInstrument,
   type BuguSheet,
   type BuguSong,
+  type BuguSongSource,
 } from '@/utils/music/buguLibrary';
 
 type LoadStatus = 'idle' | 'loading' | 'ready' | 'error';
 type InstrumentFilter = 'all' | BuguInstrument;
+type SourceFilter = 'all' | BuguSongSource;
 type DifficultyFilter = 0 | 1 | 2 | 3;
 
 export interface MusicBuguLibraryModalProps {
@@ -47,6 +51,7 @@ export function MusicBuguLibraryModal({ open, onClose, onSelect }: MusicBuguLibr
   const [selectionError, setSelectionError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [instrument, setInstrument] = useState<InstrumentFilter>('all');
+  const [source, setSource] = useState<SourceFilter>('all');
   const [difficulty, setDifficulty] = useState<DifficultyFilter>(0);
   const requestRef = useRef(0);
 
@@ -78,26 +83,40 @@ export function MusicBuguLibraryModal({ open, onClose, onSelect }: MusicBuguLibr
     if (!open) return;
     setQuery('');
     setInstrument('all');
+    setSource('all');
     setDifficulty(0);
     setSelectionError(null);
   }, [open]);
 
   const songs = catalog?.songs ?? [];
+  const hasMultipleSources = useMemo(() => {
+    let hasBuiltin = false;
+    let hasCommunity = false;
+    for (const song of songs) {
+      if (song.source === 'builtin') hasBuiltin = true;
+      else if (song.source === 'community') hasCommunity = true;
+      if (hasBuiltin && hasCommunity) return true;
+    }
+    return false;
+  }, [songs]);
   const visibleSongs = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase();
     return songs.filter((song) => {
       if (instrument !== 'all' && song.instrument !== instrument) return false;
+      if (source !== 'all' && song.source !== source) return false;
       if (difficulty !== 0 && song.difficulty !== difficulty) return false;
       if (!needle) return true;
       return [song.title, song.subtitle, song.author, ...song.tags]
         .some((text) => text?.toLocaleLowerCase().includes(needle));
     });
-  }, [difficulty, instrument, query, songs]);
-  const filtersActive = Boolean(query.trim()) || instrument !== 'all' || difficulty !== 0;
+  }, [difficulty, instrument, query, songs, source]);
+  const filtersActive =
+    Boolean(query.trim()) || instrument !== 'all' || source !== 'all' || difficulty !== 0;
 
   const clearFilters = () => {
     setQuery('');
     setInstrument('all');
+    setSource('all');
     setDifficulty(0);
   };
 
@@ -173,8 +192,25 @@ export function MusicBuguLibraryModal({ open, onClose, onSelect }: MusicBuguLibr
             <option value="all">{t('music.library.allInstruments')}</option>
             <option value="recorder">{t('music.autoPlay.instrumentNames.recorder')}</option>
             <option value="guitar">{t('music.autoPlay.instrumentNames.guitar')}</option>
+            <option value="music_tiles">{t('music.autoPlay.instrumentNames.music_tiles')}</option>
           </select>
         </label>
+        {hasMultipleSources && (
+          <label className="flex items-center gap-1.5 text-caption text-text-secondary">
+            <span className="sr-only">{t('music.library.source')}</span>
+            <select
+              aria-label={t('music.library.source')}
+              value={source}
+              onChange={(event) => setSource(event.target.value as SourceFilter)}
+              className="h-9 rounded-lg border border-border bg-bg-primary px-2 text-caption text-text-primary focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/30"
+              data-testid="music-bugu-source-filter"
+            >
+              <option value="all">{t('music.library.allSources')}</option>
+              <option value="builtin">{t('music.library.sourceNames.builtin')}</option>
+              <option value="community">{t('music.library.sourceNames.community')}</option>
+            </select>
+          </label>
+        )}
         <label className="flex items-center gap-1.5 text-caption text-text-secondary">
           <span className="sr-only">{t('music.library.difficulty')}</span>
           <select
@@ -284,11 +320,19 @@ export function MusicBuguLibraryModal({ open, onClose, onSelect }: MusicBuguLibr
                           <span className="inline-flex items-center gap-1 rounded-md border border-accent/25 bg-accent/10 px-1.5 py-0.5 text-micro font-medium text-text-secondary">
                             {song.instrument === 'guitar' ? (
                               <Guitar className="h-3 w-3 text-accent" aria-hidden="true" />
+                            ) : song.instrument === 'music_tiles' ? (
+                              <LayoutGrid className="h-3 w-3 text-accent" aria-hidden="true" />
                             ) : (
                               <BookOpen className="h-3 w-3 text-accent" aria-hidden="true" />
                             )}
                             {t(`music.autoPlay.instrumentNames.${song.instrument}`)}
                           </span>
+                          {song.source === 'builtin' && (
+                            <span className="inline-flex items-center gap-0.5 rounded-md border border-accent/25 bg-accent/[0.06] px-1.5 py-0.5 text-micro font-medium text-accent">
+                              <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
+                              {t('music.library.sourceNames.builtin')}
+                            </span>
+                          )}
                           {song.difficulty && (
                             <span className="inline-flex items-center rounded-md border border-border bg-bg-elevated px-1.5 py-0.5 text-micro font-medium text-text-secondary">
                               {t(`music.library.difficultyNames.${song.difficulty}`)}

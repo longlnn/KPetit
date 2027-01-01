@@ -5313,6 +5313,12 @@ export default {
       "searchPlaceholder": "搜索曲名、作者或标签",
       "instrument": "乐器",
       "allInstruments": "全部乐器",
+      "source": "来源",
+      "allSources": "全部来源",
+      "sourceNames": {
+        "builtin": "内置精选",
+        "community": "社区投稿"
+      },
       "difficulty": "难度",
       "allDifficulties": "全部难度",
       "difficultyNames": {
@@ -5373,6 +5379,7 @@ export default {
       "instrumentNames": {
         "recorder": "笛子",
         "guitar": "吉他",
+        "music_tiles": "音乐地砖",
         "maracas": "沙锤",
         "snare": "鼓"
       },

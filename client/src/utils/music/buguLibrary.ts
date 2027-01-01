@@ -6,7 +6,8 @@ import type { NoteEvent } from './types';
 /** 公开曲库的网页入口，用于在导入面板中提供出处链接。 */
 export const BUGU_LIBRARY_SITE_URL = 'https://bugu-tunes.yixiaojiu.top/';
 
-export type BuguInstrument = 'recorder' | 'guitar';
+export type BuguInstrument = 'recorder' | 'guitar' | 'music_tiles';
+export type BuguSongSource = 'builtin' | 'community';
 
 export interface BuguSong {
   id: string;
@@ -14,6 +15,7 @@ export interface BuguSong {
   bpm: number;
   sheet: string;
   instrument: BuguInstrument;
+  source?: BuguSongSource;
   subtitle?: string;
   author?: string;
   notes?: string;
@@ -58,6 +60,9 @@ const DEGREE_TO_KEY: Record<string, string> = {
   '1': 'A', '2': 'S', '3': 'D', '4': 'F', '5': 'J', '6': 'K', '7': 'L',
 };
 
+const NOTE_TOKEN_RE = /^([1-7ASDFJKL])('+|,+)?$/i;
+const NOTE_HEAD_RE = /^[1-7ASDFJKL]$/i;
+
 const MAX_SHEET_LENGTH = 100_000;
 const MAX_NOTES = 30_000;
 
@@ -75,13 +80,15 @@ function parseSong(raw: unknown): BuguSong | null {
   const title = optionalText(raw.title);
   const sheet = typeof raw.sheet === 'string' ? raw.sheet : '';
   const bpm = typeof raw.bpm === 'number' ? raw.bpm : Number.NaN;
-  const instrument = raw.instrument;
+  // Built-in Bugu Tunes recorder songs may omit `instrument`, defaulting to 'recorder'.
+  const instrument = raw.instrument === undefined || raw.instrument === null ? 'recorder' : raw.instrument;
   if (!id || !title || !sheet.trim() || !Number.isFinite(bpm) || bpm < 20 || bpm > 400) return null;
-  if (instrument !== 'recorder' && instrument !== 'guitar') return null;
+  if (instrument !== 'recorder' && instrument !== 'guitar' && instrument !== 'music_tiles') return null;
 
   const difficulty = raw.difficulty === 1 || raw.difficulty === 2 || raw.difficulty === 3
     ? raw.difficulty
     : undefined;
+  const source = raw.source === 'builtin' || raw.source === 'community' ? raw.source : undefined;
   const song: BuguSong = {
     id, title, sheet, bpm, instrument,
     tags: Array.isArray(raw.tags)
@@ -91,6 +98,7 @@ function parseSong(raw: unknown): BuguSong | null {
   const subtitle = optionalText(raw.subtitle);
   const author = optionalText(raw.author);
   const notes = optionalText(raw.notes);
+  if (source !== undefined) song.source = source;
   if (difficulty !== undefined) song.difficulty = difficulty;
   if (subtitle !== undefined) song.subtitle = subtitle;
   if (author !== undefined) song.author = author;
@@ -132,20 +140,77 @@ export interface BuguSheet {
   durationSeconds: number;
 }
 
-/** 把简谱 key 或数字唱名解析为 MIDI 音高；不是音符时返回 null。 */
+/** 把简谱 key 或数字唱名（含升/降八度标记 ' / ,）解析为 MIDI 音高；不是音符时返回 null。 */
 export function buguKeyToMidi(token: string): number | null {
-  const upper = token.toUpperCase();
+  const match = NOTE_TOKEN_RE.exec(token);
+  if (!match) return null;
+  const upper = match[1].toUpperCase();
   const key = DEGREE_TO_KEY[upper] ?? upper;
-  return KEY_TO_MIDI[key] ?? null;
+  const baseMidi = KEY_TO_MIDI[key];
+  if (baseMidi === undefined) return null;
+  const modifier = match[2] ?? '';
+  const octaveOffset = modifier.startsWith("'")
+    ? modifier.length * 12
+    : modifier.startsWith(',')
+      ? -modifier.length * 12
+      : 0;
+  const midi = baseMidi + octaveOffset;
+  return midi >= 0 && midi <= 127 ? midi : null;
+}
+
+/** 将单拍文本拆分为完整记号单元（支持八度修饰 `1'`/`5,` 与同拍并排砖 `(15)`/`(1'5)`）。 */
+function tokenizeBeatUnits(raw: string): string[] | null {
+  const units: string[] = [];
+  let i = 0;
+  while (i < raw.length) {
+    const ch = raw[i];
+    if (ch === '(') {
+      const close = raw.indexOf(')', i + 1);
+      if (close === -1 || close === i + 1) return null;
+      const inner = raw.slice(i + 1, close);
+      if (inner.includes('(') || inner.includes('[') || inner.includes(']')) return null;
+      units.push(raw.slice(i, close + 1));
+      i = close + 1;
+    } else if (ch === ')' || ch === '[' || ch === ']') {
+      return null;
+    } else if (ch === '0' || ch === '-' || ch === '—') {
+      units.push(ch);
+      i += 1;
+    } else if (NOTE_HEAD_RE.test(ch)) {
+      let end = i + 1;
+      if (end < raw.length && (raw[end] === "'" || raw[end] === ',')) {
+        const mod = raw[end];
+        while (end < raw.length && raw[end] === mod) end += 1;
+      }
+      units.push(raw.slice(i, end));
+      i = end;
+    } else {
+      return null;
+    }
+  }
+  return units;
+}
+
+function parseChordUnit(unit: string): number[] | null {
+  const inner = unit.slice(1, -1);
+  const subUnits = tokenizeBeatUnits(inner);
+  if (!subUnits || subUnits.length === 0) return null;
+  const midis: number[] = [];
+  for (const sub of subUnits) {
+    if (sub.startsWith('(') || sub === '0' || sub === '-' || sub === '—') return null;
+    const midi = buguKeyToMidi(sub);
+    if (midi === null) return null;
+    midis.push(midi);
+  }
+  return midis;
 }
 
 /**
- * 解析布谷小调顺序谱。
+ * 解析布谷小调曲谱（兼容 v2 字母谱与 v3 数字谱 / 音乐地砖谱）。
  *
- * 空格分隔的每个普通符号占一拍；`|` 只分小节，不占拍。
- * `[S--L]` 表示把一拍等分成四个时间片；括号内可以混用音符、延音 `-` 和休止 `0`。
- * `-` 只延长前一个仍在响的音符，因此可以跨小节；休止之后没有可延长的音符。
- * 顺序谱没有同时发声：多字符一律按时间顺序展开，不会当成和弦。
+ * 空格分隔的每个普通记号占一拍；`|` 只分小节，不占拍。
+ * `[S--L]`、`[71']` 表示把一拍等分给括号内的完整记号（含八度标记 `'`/`,` 与并排砖 `(15)`）。
+ * `-` / `—` 延长前一个仍在响的音符（或同拍双音），可以跨小节；休止 `0` 之后没有可延长的音符。
  */
 export function parseBuguSheet(sheet: string, bpm: number): BuguSheet {
   if (!Number.isFinite(bpm) || bpm <= 0 || bpm > 400) {
@@ -160,31 +225,45 @@ export function parseBuguSheet(sheet: string, bpm: number): BuguSheet {
   interface Draft { midi: number; startBeat: number; durationBeats: number }
   const drafts: Draft[] = [];
   let beat = 0;
-  let heldIndex = -1;
+  let heldIndices: number[] = [];
 
   for (const token of tokens) {
-    let symbols: string[];
+    let content = token;
     if (token.startsWith('[') || token.endsWith(']')) {
       if (!token.startsWith('[') || !token.endsWith(']') || token.length < 3) {
         throw new BuguSheetError('invalid', '方括号没有成对闭合');
       }
-      symbols = Array.from(token.slice(1, -1));
-    } else {
-      symbols = Array.from(token);
+      content = token.slice(1, -1);
     }
-    const step = 1 / symbols.length;
-    for (const symbol of symbols) {
-      if (symbol === '0') {
-        heldIndex = -1;
-      } else if (symbol === '-' || symbol === '—') {
-        if (heldIndex >= 0) drafts[heldIndex].durationBeats += step;
+    const units = tokenizeBeatUnits(content);
+    if (!units || units.length === 0) {
+      throw new BuguSheetError('invalid', `无法识别的记谱片段：${token}`);
+    }
+    const step = 1 / units.length;
+    for (const unit of units) {
+      if (unit === '0') {
+        heldIndices = [];
+      } else if (unit === '-' || unit === '—') {
+        for (const index of heldIndices) drafts[index].durationBeats += step;
+      } else if (unit.startsWith('(')) {
+        const midis = parseChordUnit(unit);
+        if (!midis) {
+          throw new BuguSheetError('invalid', `无法识别的和弦记号：${unit}`);
+        }
+        const nextHeld: number[] = [];
+        for (const midi of midis) {
+          drafts.push({ midi, startBeat: beat, durationBeats: step });
+          nextHeld.push(drafts.length - 1);
+          if (drafts.length > MAX_NOTES) throw new BuguSheetError('tooLong', '曲目音符过多');
+        }
+        heldIndices = nextHeld;
       } else {
-        const midi = buguKeyToMidi(symbol);
+        const midi = buguKeyToMidi(unit);
         if (midi === null) {
-          throw new BuguSheetError('invalid', `无法识别的记谱字符：${symbol}`);
+          throw new BuguSheetError('invalid', `无法识别的记谱字符：${unit}`);
         }
         drafts.push({ midi, startBeat: beat, durationBeats: step });
-        heldIndex = drafts.length - 1;
+        heldIndices = [drafts.length - 1];
         if (drafts.length > MAX_NOTES) throw new BuguSheetError('tooLong', '曲目音符过多');
       }
       beat += step;

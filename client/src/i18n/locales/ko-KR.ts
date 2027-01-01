@@ -5332,6 +5332,12 @@ export default {
       "searchPlaceholder": "곡명, 작곡가 또는 태그 검색",
       "instrument": "악기",
       "allInstruments": "모든 악기",
+      "source": "출처",
+      "allSources": "모든 출처",
+      "sourceNames": {
+        "builtin": "기본 수록",
+        "community": "커뮤니티"
+      },
       "difficulty": "난이도",
       "allDifficulties": "모든 난이도",
       "difficultyNames": {
@@ -5392,6 +5398,7 @@ export default {
       "instrumentNames": {
         "recorder": "리코더",
         "guitar": "기타",
+        "music_tiles": "음악 타일",
         "maracas": "마라카스",
         "snare": "드럼"
       },

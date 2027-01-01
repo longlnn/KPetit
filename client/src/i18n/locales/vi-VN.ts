@@ -5380,6 +5380,12 @@ export default {
       searchPlaceholder: "Tìm tên bài, tác giả hoặc thẻ",
       instrument: "Nhạc cụ",
       allInstruments: "Tất cả nhạc cụ",
+      source: "Nguồn",
+      allSources: "Tất cả nguồn",
+      sourceNames: {
+        builtin: "Tuyển chọn",
+        community: "Cộng đồng",
+      },
       difficulty: "Độ khó",
       allDifficulties: "Mọi độ khó",
       difficultyNames: {
@@ -5440,6 +5446,7 @@ export default {
       instrumentNames: {
         recorder: "Sáo",
         guitar: "Guitar",
+        music_tiles: "Gạch âm nhạc",
         maracas: "Lục lạc",
         snare: "Trống",
       },

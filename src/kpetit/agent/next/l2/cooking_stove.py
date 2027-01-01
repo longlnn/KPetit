@@ -40,6 +40,7 @@ import cv2
 import numpy as np
 
 from kpetit.agent.game_view import hud_x
+from kpetit.agent.img_types import Frame
 from kpetit.agent.next.l1 import NOT_SENT, REPEAT_INTERVAL, BasicOps, Command, Observation, Sent
 from kpetit.agent.next.l2.cooking_inventory import STALE_LOOKS
 from kpetit.agent.task_control import TaskStopped
@@ -189,7 +190,7 @@ class CookingStoveVision:
 
     def _safe_read_text(
         self,
-        frame: np.ndarray,
+        frame: Frame,
         roi: tuple[int, int, int, int],
         *,
         zoom: float = 1.0,
@@ -439,7 +440,7 @@ class CookingStoveVision:
             return None
         label = self._safe_read_text(frame, (rx, ry, rw, rh))
         if "探索菜肴" in label:
-            return (rx + rw // 2, ry + rh // 2)
+            return (int(rx + rw // 2), int(ry + rh // 2))
         return None
 
     def unlearned(self, observation: Observation) -> bool:
@@ -479,7 +480,7 @@ class CookingStoveVision:
         cx, cy, cw, ch = panel_roi_fn(VI_REWARD_CONTINUE_ROI, vertical_anchors=(360, 720))
         cont_text = self._safe_read_text(frame, (cx, cy, cw, ch))
         if any(word in cont_text for word in VI_REWARD_CONTINUE_WORDS):
-            return (cx + cw // 2, cy + ch // 2)
+            return (int(cx + cw // 2), int(cy + ch // 2))
         return None
 
     def result_title(self, observation: Observation) -> Literal["miracle_feast", "perfect"] | None:

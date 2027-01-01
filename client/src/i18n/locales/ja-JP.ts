@@ -5344,6 +5344,12 @@ export default {
       "searchPlaceholder": "曲名・作者・タグで検索",
       "instrument": "楽器",
       "allInstruments": "すべての楽器",
+      "source": "ソース",
+      "allSources": "すべてのソース",
+      "sourceNames": {
+        "builtin": "公式収録",
+        "community": "コミュニティ"
+      },
       "difficulty": "難易度",
       "allDifficulties": "すべての難易度",
       "difficultyNames": {
@@ -5404,6 +5410,7 @@ export default {
       "instrumentNames": {
         "recorder": "リコーダー",
         "guitar": "ギター",
+        "music_tiles": "音楽タイル",
         "maracas": "マラカス",
         "snare": "ドラム"
       },

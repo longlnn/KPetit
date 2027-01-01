@@ -454,7 +454,11 @@ export function MusicResultSection({
         <MusicAutoPlayPanel
           plan={plan}
           rhythm={rhythm}
-          preferredInstrument={buguImport?.song.instrument ?? null}
+          preferredInstrument={
+            buguImport?.song.instrument === 'music_tiles'
+              ? 'recorder'
+              : (buguImport?.song.instrument ?? null)
+          }
           instrumentRevision={buguInstrumentRevision}
           listening={playing || !open || recording || buguLibraryOpen}
           beforeSound={onBeforeAutoPlaySound}

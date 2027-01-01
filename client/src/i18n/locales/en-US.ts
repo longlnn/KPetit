@@ -5377,6 +5377,12 @@ export default {
       "searchPlaceholder": "Search title, author, or tag",
       "instrument": "Instrument",
       "allInstruments": "All instruments",
+      "source": "Source",
+      "allSources": "All sources",
+      "sourceNames": {
+        "builtin": "Curated",
+        "community": "Community"
+      },
       "difficulty": "Difficulty",
       "allDifficulties": "All difficulties",
       "difficultyNames": {
@@ -5437,6 +5443,7 @@ export default {
       "instrumentNames": {
         "recorder": "Recorder",
         "guitar": "Guitar",
+        "music_tiles": "Music Tiles",
         "maracas": "Maracas",
         "snare": "Drum"
       },

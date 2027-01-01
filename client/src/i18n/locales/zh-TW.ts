@@ -5300,6 +5300,12 @@ export default {
       "searchPlaceholder": "搜尋曲名、作者或標籤",
       "instrument": "樂器",
       "allInstruments": "全部樂器",
+      "source": "來源",
+      "allSources": "全部來源",
+      "sourceNames": {
+        "builtin": "內建精選",
+        "community": "社群投稿"
+      },
       "difficulty": "難度",
       "allDifficulties": "全部難度",
       "difficultyNames": {
@@ -5360,6 +5366,7 @@ export default {
       "instrumentNames": {
         "recorder": "笛子",
         "guitar": "吉他",
+        "music_tiles": "音樂地磚",
         "maracas": "沙鈴",
         "snare": "小鼓"
       },

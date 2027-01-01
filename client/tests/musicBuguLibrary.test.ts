@@ -68,6 +68,13 @@ describe('Bugu library note names', () => {
     expect(buguKeyToMidi('0')).toBeNull();
     expect(buguKeyToMidi('-')).toBeNull();
     expect(buguKeyToMidi('H')).toBeNull();
+    expect(buguKeyToMidi("1'")).toBe(72);
+    expect(buguKeyToMidi("1''")).toBe(84);
+    expect(buguKeyToMidi('5,')).toBe(55);
+    expect(buguKeyToMidi("A'")).toBe(72);
+    expect(buguKeyToMidi('J,')).toBe(55);
+    expect(buguKeyToMidi("1',")).toBeNull();
+    expect(buguKeyToMidi("1''''''")).toBeNull();
     expect(BUGU_LIBRARY_SITE_URL).toBe('https://bugu-tunes.yixiaojiu.top/');
   });
 });
@@ -120,6 +127,21 @@ describe('Bugu ordered sheet parser', () => {
     ]);
   });
 
+  it('supports v3 octave modifiers, simultaneous music tile pairs, and subdivisions', () => {
+    const parsed = parseBuguSheet("[71'] (15) - | [(1'5)03-] 5,", 60);
+    expect(parsed.totalBeats).toBe(5);
+    expect(parsed.notes.map(({ midi, start, end }) => ({ midi, start, end }))).toEqual([
+      { midi: 71, start: 0, end: 0.5 },
+      { midi: 72, start: 0.5, end: 1 },
+      { midi: 60, start: 1, end: 3 },
+      { midi: 67, start: 1, end: 3 },
+      { midi: 72, start: 3, end: 3.25 },
+      { midi: 67, start: 3, end: 3.25 },
+      { midi: 64, start: 3.5, end: 4 },
+      { midi: 55, start: 4, end: 5 },
+    ]);
+  });
+
   it.each([
     ['', 'empty'],
     ['   |  | ', 'empty'],
@@ -129,6 +151,13 @@ describe('Bugu ordered sheet parser', () => {
     ['[]', 'invalid'],
     ['A H', 'invalid'],
     ['[A1?]', 'invalid'],
+    ['(15', 'invalid'],
+    ['15)', 'invalid'],
+    ['()', 'invalid'],
+    ['(0)', 'invalid'],
+    ['(1-)', 'invalid'],
+    ["1',", 'invalid'],
+    ['((15))', 'invalid'],
   ] as const)('rejects unusable or malformed sheet %j', (sheet, code) => {
     expect(sheetError(() => parseBuguSheet(sheet, 120)).code).toBe(code);
   });
@@ -185,6 +214,48 @@ describe('Bugu catalog validation', () => {
         subtitle: 'Twinkle Twinkle',
         author: '佚名',
         notes: '入门曲',
+        tags: [],
+      },
+    ]);
+  });
+
+  it('supports omitted recorder instrument, music_tiles, and optional source metadata', () => {
+    const catalog = parseBuguCatalog({
+      songs: [
+        {
+          id: 'badapple',
+          title: 'Bad Apple',
+          bpm: 138,
+          sheet: '6 6 [56]',
+          source: 'builtin',
+        },
+        {
+          id: 'tiles001',
+          title: 'Cruel Angel Tiles',
+          bpm: 128,
+          sheet: "(15) 1' [71']",
+          instrument: 'music_tiles',
+          source: 'community',
+        },
+      ],
+    });
+    expect(catalog.songs).toEqual([
+      {
+        id: 'badapple',
+        title: 'Bad Apple',
+        bpm: 138,
+        sheet: '6 6 [56]',
+        instrument: 'recorder',
+        source: 'builtin',
+        tags: [],
+      },
+      {
+        id: 'tiles001',
+        title: 'Cruel Angel Tiles',
+        bpm: 128,
+        sheet: "(15) 1' [71']",
+        instrument: 'music_tiles',
+        source: 'community',
         tags: [],
       },
     ]);
@@ -260,5 +331,17 @@ describe('Bugu sheet C4 anchor lock (no-A-key regression)', () => {
     expect(plan!.anchorMidi).toBe(60);
     const playback = buildInstrumentPlayback(plan!, { instrument: 'recorder' });
     expect(playback.events.map((e) => e.keys)).toEqual([['S'], ['D'], ['F'], ['J']]);
+  });
+
+  it('maps v3 high-Do and simultaneous music tile chords onto Do↑ and two-tile steps', async () => {
+    const { buildTilePlan } = await import('@/utils/music/tileMapping');
+    const sheet = parseBuguSheet("(15) 1'", 120);
+    const plan = buildTilePlan(sheet.notes, { anchorMidi: 60 });
+    expect(plan).not.toBeNull();
+    expect(plan!.steps.map((step) => step.tiles.map((hit) => hit.tileId))).toEqual([
+      ['do', 'sol'],
+      ['doHigh'],
+    ]);
+    expect(plan!.foldedCount).toBe(0);
   });
 });
