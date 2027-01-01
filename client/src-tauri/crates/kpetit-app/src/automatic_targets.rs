@@ -291,17 +291,17 @@ mod tests {
     fn locked_header_and_disabled_channel_are_ineligible() {
         let mut raw = json!({"id":"a","type":"customWebhook","url":"enc:v1:JSwhXT11e2YjMSIsJCUqYEQjFwA8DBA=","body":"{}"});
         assert_eq!(
-            channel("a".into(), &raw, Some("KPetit"))
+            channel("a".into(), &raw, Some("MaaPetit"))
                 .unwrap()
                 .url
                 .as_deref(),
             Some("https://example.invalid")
         );
         raw["headers"] = json!("enc:v1:!!");
-        assert!(channel("a".into(), &raw, Some("KPetit")).is_none());
+        assert!(channel("a".into(), &raw, Some("MaaPetit")).is_none());
         raw["headers"] = json!("X-Test: sample");
         raw["enabled"] = json!(false);
-        assert!(channel("a".into(), &raw, Some("KPetit")).is_none());
+        assert!(channel("a".into(), &raw, Some("MaaPetit")).is_none());
     }
 
     #[test]

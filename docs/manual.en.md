@@ -1,6 +1,6 @@
 # KPetit User Manual
 
-[简体中文](manual.md) · **English** · [Documentation Hub](en-us/README.md) · [Website](https://kpetit.com/en/docs/) · [Back to Home](../README.en.md)
+[简体中文](manual.md) · **English** · [Documentation Hub](en-us/README.md) · [Website](https://kpetit.com/en/docs/) · [Back to Home](../README.md)
 
 The English User Manual is organized by topic under [`docs/en-us/manual/`](en-us/manual/README.md):
 

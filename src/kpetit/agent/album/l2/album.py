@@ -459,7 +459,7 @@ class AlbumVision:
         hits = self._ops.read(observation.frame, roi, min_score=0.0, anchor="hud")
         ordered = sorted(
             (hit for hit in hits if hit.text.strip()),
-            key=lambda hit: (hit.box[1] // 22, hit.box[0]),
+            key=lambda hit: (hit.box[1] // 22, hit.box[0]) if hit.box is not None else (0, 0),
         )
         return normalize_zh_ocr(" ".join(hit.text.strip() for hit in ordered))
 

@@ -78,4 +78,4 @@ docs/
     └── develop/
 ```
 
-返回仓库主页：[简体中文](../README.md) · [English](../README.en.md)
+返回仓库主页：[README](../README.md)
