@@ -246,9 +246,9 @@ def recipe_title_from_hits(hits) -> str:
         joined = "".join(h.text for h in ordered)
         if _recipe_text_key(joined) in JA_RECIPE_ALIASES:
             return cast(str, joined)
-        spaced = " ".join(h.text.strip() for h in ordered if h.text.strip())
+        spaced = " ".join(str(h.text).strip() for h in ordered if str(h.text).strip())
         if spaced:
-            return spaced
+            return cast(str, spaced)
     return cast(str, max(hits, key=lambda hit: hit.score).text)
 
 
