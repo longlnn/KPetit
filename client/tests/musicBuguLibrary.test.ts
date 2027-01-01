@@ -16,11 +16,10 @@ import {
   BuguSheetError,
   buguKeyToMidi,
   loadBuguCatalog,
-  mergeVietnamLibrary,
   parseBuguCatalog,
   parseBuguSheet,
 } from '@/utils/music/buguLibrary';
-import { VIETNAM_SONGS } from '@/utils/music/vietnamLibrary';
+import { localizeBuguSong, translateBuguTitleToVi } from '@/utils/music/buguViTranslations';
 
 const rawSong = {
   id: '  twinkle  ',
@@ -348,42 +347,49 @@ describe('Bugu sheet C4 anchor lock (no-A-key regression)', () => {
   });
 });
 
-describe('Bundled Vietnamese music catalog', () => {
-  it('contains valid, unique V-Pop and OST songs across recorder, guitar, and music_tiles', async () => {
-    const { buildTilePlan } = await import('@/utils/music/tileMapping');
-    expect(VIETNAM_SONGS.length).toBeGreaterThanOrEqual(20);
-    const ids = new Set<string>();
-    const instruments = new Set<string>();
-    for (const song of VIETNAM_SONGS) {
-      expect(ids.has(song.id), `duplicate id ${song.id}`).toBe(false);
-      ids.add(song.id);
-      expect(song.source).toBe('vietnam');
-      expect(song.bpm).toBeGreaterThanOrEqual(20);
-      expect(song.bpm).toBeLessThanOrEqual(400);
-      instruments.add(song.instrument);
-      const parsed = parseBuguSheet(song.sheet, song.bpm);
-      expect(parsed.notes.length, `empty notes for ${song.id}`).toBeGreaterThan(0);
-      const plan = buildTilePlan(parsed.notes, { anchorMidi: 60 });
-      expect(plan, `null tile plan for ${song.id}`).not.toBeNull();
-      expect(plan!.foldedCount, `unexpected octave fold for ${song.id}`).toBe(0);
-    }
-    expect(instruments.has('recorder')).toBe(true);
-    expect(instruments.has('guitar')).toBe(true);
-    expect(instruments.has('music_tiles')).toBe(true);
+describe('Bugu Tunes Vietnamese title localization', () => {
+  it('translates curated built-in songs, tags, and Bugu Tunes author into Vietnamese', () => {
+    const view = localizeBuguSong(
+      {
+        id: 'd4ng0fam',
+        title: '团子大家族',
+        subtitle: 'だんご大家族 · 《CLANNAD》· 作曲 麻枝准',
+        author: '布谷小调',
+        bpm: 120,
+        sheet: '1 2 3',
+        instrument: 'recorder',
+        tags: ['动漫', '治愈'],
+      },
+      'vi-VN',
+    );
+    expect(view.title).toBe('Đại Gia Đình Dango (Dango Daikazoku)');
+    expect(view.originalTitle).toBe('团子大家族');
+    expect(view.subtitle).toBe('CLANNAD · Jun Maeda');
+    expect(view.author).toBe('Bugu Tunes');
+    expect(view.tags).toEqual(['Anime', 'Chữa lành']);
   });
 
-  it('merges bundled Vietnamese songs with remote catalog and deduplicates by id', () => {
-    const remote = parseBuguCatalog({ songs: [rawSong] }).songs;
-    const viFirst = mergeVietnamLibrary(remote, true);
-    expect(viFirst[0].source).toBe('vietnam');
-    expect(viFirst.at(-1)?.id).toBe('twinkle');
-    expect(viFirst.length).toBe(VIETNAM_SONGS.length + 1);
+  it('translates community titles with version suffixes and keeps non-Vietnamese locales untouched', () => {
+    expect(translateBuguTitleToVi('青花瓷（完整版）')).toBe('Sứ Thanh Hoa (Bản đầy đủ)');
+    expect(translateBuguTitleToVi('天空之城（短版）')).toBe('Lâu Đài Trên Không (Castle in the Sky) (Bản ngắn)');
+    expect(translateBuguTitleToVi('起风了（吉他伴奏）')).toBe('Gió Nổi Rồi (Đệm Guitar)');
 
-    const remoteFirst = mergeVietnamLibrary(remote, false);
-    expect(remoteFirst[0].id).toBe('twinkle');
-    expect(remoteFirst.at(-1)?.source).toBe('vietnam');
-
-    const withDup = mergeVietnamLibrary([VIETNAM_SONGS[0], ...remote], true);
-    expect(withDup.length).toBe(VIETNAM_SONGS.length + 1);
+    const original = {
+      id: 'd4ng0fam',
+      title: '团子大家族',
+      subtitle: 'だんご大家族',
+      author: '布谷小调',
+      bpm: 120,
+      sheet: '1 2 3',
+      instrument: 'recorder' as const,
+      tags: ['动漫'],
+    };
+    expect(localizeBuguSong(original, 'zh-CN')).toEqual({
+      title: '团子大家族',
+      originalTitle: null,
+      subtitle: 'だんご大家族',
+      author: '布谷小调',
+      tags: ['动漫'],
+    });
   });
 });

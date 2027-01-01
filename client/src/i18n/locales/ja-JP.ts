@@ -5347,7 +5347,6 @@ export default {
       "source": "ソース",
       "allSources": "すべてのソース",
       "sourceNames": {
-        "vietnam": "ベトナム音楽",
         "builtin": "公式収録",
         "community": "コミュニティ"
       },
@@ -5360,8 +5359,6 @@ export default {
       },
       "count": "{{total}} 曲中 {{shown}} 曲",
       "loading": "Bugu Tunes の曲ライブラリを読み込み中…",
-      "loadingOnline": "オンラインの Bugu Tunes 曲庫を読み込み中…（内蔵ベトナム曲は利用可能です）",
-      "offlineFallback": "内蔵ベトナム曲はオフラインのまま利用できます。",
       "retry": "再読み込み",
       "empty": "条件に一致する曲がありません",
       "clearFilters": "検索と絞り込みをクリア",

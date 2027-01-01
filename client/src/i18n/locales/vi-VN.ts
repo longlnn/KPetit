@@ -5383,7 +5383,6 @@ export default {
       source: "Nguồn",
       allSources: "Tất cả nguồn",
       sourceNames: {
-        vietnam: "Nhạc Việt Nam",
         builtin: "Tuyển chọn",
         community: "Cộng đồng",
       },
@@ -5396,8 +5395,6 @@ export default {
       },
       count: "{{shown}} / {{total}} bài nhạc",
       loading: "Đang tải thư viện Bugu Tunes…",
-      loadingOnline: "Đang tải thêm thư viện trực tuyến Bugu Tunes… (Kho nhạc Việt Nam đã sẵn sàng)",
-      offlineFallback: "Kho nhạc Việt Nam tích hợp sẵn vẫn dùng bình thường.",
       retry: "Tải lại",
       empty: "Không có bài nhạc nào khớp bộ lọc",
       clearFilters: "Xóa tìm kiếm và bộ lọc",

@@ -5380,7 +5380,6 @@ export default {
       "source": "Source",
       "allSources": "All sources",
       "sourceNames": {
-        "vietnam": "Vietnamese",
         "builtin": "Curated",
         "community": "Community"
       },
@@ -5393,8 +5392,6 @@ export default {
       },
       "count": "{{shown}} of {{total}} songs",
       "loading": "Loading the Bugu Tunes library…",
-      "loadingOnline": "Loading online Bugu Tunes catalog… (Bundled Vietnamese songs are ready)",
-      "offlineFallback": "Bundled Vietnamese songs remain available offline.",
       "retry": "Reload",
       "empty": "No songs match these filters",
       "clearFilters": "Clear search and filters",
