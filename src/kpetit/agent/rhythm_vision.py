@@ -43,12 +43,12 @@ from __future__ import annotations
 
 import bisect
 from collections import deque
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 import math
 from pathlib import Path
 import time as wall_time
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 import cv2
 import numpy as np
@@ -59,12 +59,14 @@ from kpetit.agent.img_types import Frame
 from kpetit.agent.daily.runtime import RESOURCE
 from kpetit.agent.game_view import (
     REFERENCE_SIZE,
+    ocr_roi,
     panel_roi,
     resolve_display_scales,
     scale_bottom_anchored_roi,
     scale_vertical_roi,
 )
 from kpetit.agent.rhythm_report import RhythmSessionReport
+from kpetit.agent.vi_text import vi_fold_ascii
 
 if TYPE_CHECKING:
     from kpetit.agent.navigation.controller import ForegroundInput
@@ -144,12 +146,18 @@ class RhythmAudioSource(Protocol):
 LISTEN_BANNER_ROI = (504, 176, 272, 58)
 PLAY_BANNER_ROI = (552, 176, 164, 58)
 BANNER_COLOR_ROI = (500, 180, 280, 56)
+# Wider centred banner strip for Vietnamese/English OCR fallback when CN templates do not match.
+BANNER_OCR_ROI = (300, 166, 680, 76)
 # Pre-start free-press phase: the bottom-centre key hints (「按W键，做向上动作」 and its
 # A/D siblings) show only while the stage lets the player try keys, and disappear once
 # gameplay begins. The W pill's text differs most from A/D: live frames score 0.987+ on
 # W, at most 0.74 against an A/D pill, and at most 0.40 outside the hint row.
 FREE_PRESS_ROI = (520, 495, 240, 95)
+FREE_PRESS_OCR_ROI = (460, 490, 360, 105)
 FREE_PRESS_MATCH_THRESHOLD = 0.85
+# Language-independent warm-yellow pill + dark-brown text thresholds inside FREE_PRESS_ROI.
+FREE_PRESS_YELLOW_MIN = 2800
+FREE_PRESS_BROWN_MIN = 220
 HOST_POSE_ROI = (570, 330, 140, 180)
 HOST_POSE_SEARCH_PAD = 9
 
@@ -157,10 +165,106 @@ HOST_POSE_SEARCH_PAD = 9
 #   non-gameplay max <= 0.245, active gameplay >= 0.993.
 BANNER_MATCH_THRESHOLD = 0.72
 HOST_MIN_CONFIDENCE = 0.45
+# Minimum host confidence to gate OCR banner confirmation when purple stroke is muted.
+BANNER_HOST_OCR_GATE = 0.52
 
 # Instantaneous frame-0 banner color thresholds (used ONLY once session is confirmed active).
 PLAY_BANNER_YELLOW_MIN = 280
 LISTEN_BANNER_WHITE_MIN = 350
+# Both LISTEN (white fill) and PLAY (yellow fill) banners share a thick purple/violet outline
+# hugging every letter in every game language (CN/VI/EN/JP/KR).
+BANNER_PURPLE_OUTLINE_MIN = 180
+_BANNER_OUTLINE_KERNEL = np.ones((9, 9), dtype=np.uint8)
+
+_BANNER_LISTEN_OCR_KEYS: tuple[str, ...] = (
+    "ghinho",
+    "nhodongtac",
+    "dongtachientai",
+    "dongtacnay",
+    "quansat",
+    "langnghe",
+    "theodoidongtac",
+    "xemdongtac",
+    "chuyxem",
+    "remember",
+    "memorize",
+    "watch",
+    "listen",
+    "记住",
+    "当前动作",
+)
+_BANNER_PLAY_OCR_KEYS: tuple[str, ...] = (
+    "cungnhay",
+    "nhaynao",
+    "nhaycung",
+    "nhaythoi",
+    "denluot",
+    "luotban",
+    "batdaunhay",
+    "lamtheo",
+    "nhaytheonhip",
+    "letsdance",
+    "yourturn",
+    "一起跳",
+)
+_BANNER_PLAY_COLOR_OCR_KEYS: tuple[str, ...] = (
+    "nhay",
+    "dance",
+    "together",
+    "一起",
+)
+_FREE_PRESS_OCR_KEYS: tuple[str, ...] = (
+    "nhanphim",
+    "bamphim",
+    "phimw",
+    "nhanw",
+    "bamw",
+    "dongtaclen",
+    "dongtactrai",
+    "dongtacphai",
+    "lamdongtac",
+    "huonglen",
+    "pressw",
+    "presskey",
+    "moveup",
+    "uppose",
+    "按w",
+    "向上动作",
+    "向左动作",
+    "向右动作",
+)
+
+
+def classify_banner_ocr(texts: Sequence[str], *, color_hint: str | None = None) -> str | None:
+    """Classify LISTEN/PLAY banner OCR text across Vietnamese, English, and Chinese."""
+    if not texts:
+        return None
+    joined_raw = "".join(str(t) for t in texts).strip().casefold()
+    joined_folded = vi_fold_ascii(" ".join(str(t) for t in texts))
+    if not joined_raw and not joined_folded:
+        return None
+    for kw in _BANNER_PLAY_OCR_KEYS:
+        if kw in joined_folded or kw in joined_raw:
+            return "PLAY"
+    for kw in _BANNER_LISTEN_OCR_KEYS:
+        if kw in joined_folded or kw in joined_raw:
+            return "LISTEN"
+    if color_hint == "PLAY":
+        for kw in _BANNER_PLAY_COLOR_OCR_KEYS:
+            if kw in joined_folded or kw in joined_raw:
+                return "PLAY"
+    return None
+
+
+def is_free_press_ocr(texts: Sequence[str]) -> bool:
+    """True when OCR text in the bottom hint strip matches a rhythm free-press key hint."""
+    if not texts:
+        return False
+    joined_raw = "".join(str(t) for t in texts).strip().casefold()
+    joined_folded = vi_fold_ascii(" ".join(str(t) for t in texts))
+    if not joined_raw and not joined_folded:
+        return False
+    return any(kw in joined_folded or kw in joined_raw for kw in _FREE_PRESS_OCR_KEYS)
 
 # Motion impulse parameters (compared against a ~33.3ms reference frame).
 MOTION_REF_TARGET_DT = 0.0333
@@ -356,6 +460,7 @@ class RhythmVision:
         self._free_tpl = _load_rgba_template(image_root / "free_press_w.png")
         self._free_scale = (1.0, 1.0)
         self._scaled_free = self._free_tpl
+        self._ocr_fn: Callable[..., Sequence[Any]] | None = None
         self._host_tpls: dict[str, list[Frame]] = {}
         self._primary_tpls: dict[str, Frame] = {}
         for pose, names in self._HOST_FILES.items():
@@ -368,6 +473,10 @@ class RhythmVision:
                         self._primary_tpls[pose] = tpl
             if loaded:
                 self._host_tpls[pose] = loaded
+
+    def set_ocr(self, ocr_fn: Callable[..., Sequence[Any]] | None) -> None:
+        """Attach an optional OCR callable for Vietnamese/English banner & hint fallback."""
+        self._ocr_fn = ocr_fn
 
     @property
     def ready(self) -> bool:
@@ -447,8 +556,54 @@ class RhythmVision:
             return "LISTEN"
         return None
 
+    def _banner_purple_outline_pixels(
+        self, frame: Frame, phase: str, scale: float, hscale: float,
+    ) -> int:
+        """Count purple/violet stroke pixels hugging white (LISTEN) or yellow (PLAY) banner text."""
+        bx, by, bw, bh = self._banner_roi(BANNER_COLOR_ROI, scale, hscale)
+        if frame.shape[0] < by + bh or frame.shape[1] < bx + bw:
+            return 0
+        crop = frame[by : by + bh, bx : bx + bw]
+        b = crop[:, :, 0].astype(np.int16)
+        g = crop[:, :, 1].astype(np.int16)
+        r = crop[:, :, 2].astype(np.int16)
+        if phase == "PLAY":
+            text_mask = ((r > 210) & (g > 180) & (b < 125)).astype(np.uint8)
+        else:
+            text_mask = ((r > 220) & (g > 220) & (b > 220)).astype(np.uint8)
+        if not text_mask.any():
+            return 0
+        purple_mask = (b > 130) & (r > 95) & ((b - g) > 25) & ((r - g) > 8)
+        if not purple_mask.any():
+            return 0
+        dilated = cv2.dilate(text_mask, _BANNER_OUTLINE_KERNEL) > 0
+        return int((purple_mask & dilated).sum())
+
+    def _host_stage_confidence(self, frame: Frame) -> float:
+        """Best host Alai template score on ``frame`` (0 when host templates are unavailable)."""
+        if not self._host_tpls:
+            return 0.0
+        crop = self.extract_host_crop(frame)
+        if crop is None:
+            return 0.0
+        _, score, _ = self.classify_host_crop_detail(crop)
+        return float(score)
+
+    def _read_ocr_texts(self, frame: Frame, roi: tuple[int, int, int, int]) -> list[str]:
+        if self._ocr_fn is None:
+            return []
+        from kpetit.agent.task_control import TaskStopped
+
+        try:
+            hits = ocr_roi(self._ocr_fn, roi=roi, frame=frame, anchor="world")
+        except TaskStopped:
+            raise
+        except Exception:
+            return []
+        return [str(getattr(hit, "text", "")) for hit in hits or () if getattr(hit, "text", "")]
+
     def detect_banner(self, frame: Frame) -> BannerHit | None:
-        """Confirm a rhythm-challenge banner with the phase's masked template."""
+        """Confirm a rhythm-challenge banner across CN templates, language-independent stage cues, and VI/EN OCR."""
         fast = self.detect_banner_fast(frame)
         if fast is None:
             return None
@@ -474,33 +629,77 @@ class RhythmVision:
                     scores=(score,),
                 )
                 return BannerHit(phase)
+
+        # Non-CN clients (e.g. Vietnamese / English Petit Planet): confirm the banner without
+        # Chinese text templates via its signature purple stroke + host Alai on stage, or OCR.
+        area_scale = scale * hscale
+        purple_near = self._banner_purple_outline_pixels(frame, fast, scale, hscale)
+        has_outline = purple_near >= BANNER_PURPLE_OUTLINE_MIN * area_scale
+        host_score = self._host_stage_confidence(frame)
+        color_box = self._banner_roi(BANNER_COLOR_ROI, scale, hscale)
+        if has_outline and host_score >= HOST_MIN_CONFIDENCE:
+            video_annotations.publish_frame_boxes(
+                frame,
+                (color_box,),
+                label=video_annotations.Label.PLAY if fast == "PLAY" else video_annotations.Label.LISTEN,
+                scores=(host_score,),
+            )
+            return BannerHit(fast)
+
+        if self._ocr_fn is not None and (has_outline or host_score >= BANNER_HOST_OCR_GATE):
+            ocr_box = self._banner_roi(BANNER_OCR_ROI, scale, hscale)
+            texts = self._read_ocr_texts(frame, ocr_box)
+            ocr_phase = classify_banner_ocr(texts, color_hint=fast)
+            if ocr_phase is not None:
+                video_annotations.publish_frame_boxes(
+                    frame,
+                    (ocr_box,),
+                    label=video_annotations.Label.PLAY if ocr_phase == "PLAY" else video_annotations.Label.LISTEN,
+                    scores=(max(host_score, 0.8),),
+                )
+                return BannerHit(ocr_phase)
         return None
 
-    def free_press_score(self, frame: Frame) -> float:
-        """Masked NCC of the free-press W key hint; 0 when it is absent or a banner shows."""
+    def _detect_free_press_multilang(self, frame: Frame) -> bool:
+        """Detect the warm-yellow bottom-centre free-press pill in Vietnamese/English clients."""
         if (
-            self._free_tpl is None
+            not self.free_press_ready
             or frame.ndim != 3
             or frame.shape[0] < 720
             or frame.shape[1] < 1280
         ):
-            return 0.0
+            return False
         if self.detect_banner_fast(frame) is not None:
-            return 0.0
+            return False
         scale, hscale = self._scales()
-        if (scale, hscale) != self._free_scale:
-            self._scaled_free = self._scale_banner(self._free_tpl, scale, hscale)
-            self._free_scale = (scale, hscale)
-        if self._scaled_free is None:
-            return 0.0
-        # Bottom-centre hint row: bottom-anchored vertically (16:10), centred horizontally
-        # (21:9 squeezes centred UI by horizontal_scale).
-        roi = panel_roi(scale_bottom_anchored_roi(FREE_PRESS_ROI, scale, pad_y=3), hscale)
-        return self._match_masked_roi(frame, roi, self._scaled_free)
+        rx, ry, rw, rh = panel_roi(scale_bottom_anchored_roi(FREE_PRESS_ROI, scale, pad_y=3), hscale)
+        if frame.shape[0] < ry + rh or frame.shape[1] < rx + rw:
+            return False
+        crop = frame[ry : ry + rh, rx : rx + rw]
+        b = crop[:, :, 0]
+        g = crop[:, :, 1]
+        r = crop[:, :, 2]
+        area_scale = scale * hscale
+        yellow_pill = int(((r > 215) & (g > 190) & (b >= 85) & (b <= 165)).sum())
+        if yellow_pill < FREE_PRESS_YELLOW_MIN * area_scale:
+            return False
+        brown_text = int(
+            ((r >= 55) & (r <= 165) & (g >= 40) & (g <= 140) & (b >= 15) & (b <= 100)).sum()
+        )
+        if brown_text < FREE_PRESS_BROWN_MIN * area_scale:
+            return False
+        if self._host_stage_confidence(frame) >= HOST_MIN_CONFIDENCE:
+            return True
+        if self._ocr_fn is not None:
+            ocr_box = panel_roi(scale_bottom_anchored_roi(FREE_PRESS_OCR_ROI, scale, pad_y=3), hscale)
+            return is_free_press_ocr(self._read_ocr_texts(frame, ocr_box))
+        return False
 
     def detect_free_press(self, frame: Frame) -> bool:
         """True while the stage shows the pre-start free-press key hints."""
-        return self.free_press_score(frame) >= FREE_PRESS_MATCH_THRESHOLD
+        if self.free_press_score(frame) >= FREE_PRESS_MATCH_THRESHOLD:
+            return True
+        return self._detect_free_press_multilang(frame)
 
     def extract_host_crop(self, frame: Frame) -> Frame | None:
         if frame.ndim != 3 or frame.shape[0] < 720 or frame.shape[1] < 1280:

@@ -38,6 +38,10 @@ class Rhythm(Help):
                                    horizontal_scale_fn=lambda: hands.capture_horizontal_scale)
         if not self.vision.ready:
             raise Missing("缺少节奏挑战识别模板（resource/image/rhythm/），自动节奏挑战将跳过。")
+        ocr_fn = getattr(hands, "ocr", None)
+        set_ocr = getattr(self.vision, "set_ocr", None)
+        if callable(ocr_fn) and callable(set_ocr):
+            set_ocr(ocr_fn)
         self.charts = self._load_charts()
         self.card = None if self.charts is None else self._open_card_reader(self.charts)
         self.free_press = self._open_free_press() if hands.switched_on("KPetit_Assist_Rhythm_FreePress", False) else None

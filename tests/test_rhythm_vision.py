@@ -2329,5 +2329,81 @@ class TestRhythmSessionVisionChart(unittest.TestCase):
         self.assertEqual(report.chart_end_round, len(c.rounds))
 
 
+class TestRhythmVietnameseDetection(unittest.TestCase):
+    @staticmethod
+    def _draw_stroked_banner(frame: np.ndarray, *, phase: str, text: str) -> None:
+        """Render non-Chinese banner text with the stage's signature purple outline."""
+        fill_bgr = (70, 225, 250) if phase == "PLAY" else (245, 245, 245)
+        purple_bgr = (210, 95, 160)
+        cv2.putText(frame, text, (515, 218), cv2.FONT_HERSHEY_SIMPLEX, 0.95, purple_bgr, 7, cv2.LINE_AA)
+        cv2.putText(frame, text, (515, 218), cv2.FONT_HERSHEY_SIMPLEX, 0.95, fill_bgr, 3, cv2.LINE_AA)
+
+    def test_vietnamese_banners_confirmed_by_purple_outline_and_host_alai(self) -> None:
+        vision = rv.RhythmVision()
+        hx, hy, hw, hh = rv.HOST_POSE_ROI
+        for phase, label in (("LISTEN", "GHI NHO DONG TAC"), ("PLAY", "CUNG NHAY NAO!")):
+            with self.subTest(phase=phase):
+                frame = np.full((720, 1280, 3), 90, dtype=np.uint8)
+                self._draw_stroked_banner(frame, phase=phase, text=label)
+                # Without Alai on stage and without OCR, must not false-trigger.
+                self.assertIsNone(vision.detect_banner(frame))
+                # With Alai standing on stage below the banner, confirms immediately without CN template.
+                frame[hy:hy + hh, hx:hx + hw] = vision._host_tpls["IDLE"][0]
+                hit = vision.detect_banner(frame)
+                self.assertIsNotNone(hit)
+                self.assertEqual(hit.phase, phase)
+
+    def test_vietnamese_banner_ocr_fallback_when_host_occluded(self) -> None:
+        from types import SimpleNamespace
+
+        vision = rv.RhythmVision()
+        for phase, rendered, ocr_line in (
+            ("LISTEN", "GHI NHO", "Ghi nhớ động tác hiện tại"),
+            ("PLAY", "CUNG NHAY!", "Cùng nhảy nào!"),
+        ):
+            with self.subTest(phase=phase):
+                frame = np.full((720, 1280, 3), 90, dtype=np.uint8)
+                self._draw_stroked_banner(frame, phase=phase, text=rendered)
+                vision.set_ocr(
+                    lambda *, roi, frame, anchor="auto", txt=ocr_line: [SimpleNamespace(text=txt, box=(0, 0, 1, 1), score=0.95)]
+                )
+                hit = vision.detect_banner(frame)
+                self.assertIsNotNone(hit)
+                self.assertEqual(hit.phase, phase)
+
+    def test_plain_text_without_outline_never_triggers_banner(self) -> None:
+        vision = rv.RhythmVision()
+        frame = np.full((720, 1280, 3), 90, dtype=np.uint8)
+        frame[180:236, 500:780] = (0, 200, 250)  # solid yellow rectangle, no purple outline
+        self.assertIsNone(vision.detect_banner(frame))
+
+    def test_vietnamese_free_press_pill_confirmed_with_host_or_ocr(self) -> None:
+        from types import SimpleNamespace
+
+        vision = rv.RhythmVision()
+        hx, hy, hw, hh = rv.HOST_POSE_ROI
+        frame = np.full((720, 1280, 3), 40, dtype=np.uint8)
+        # Warm yellow pill + dark brown Vietnamese text (no Chinese template match).
+        frame[512:564, 540:740] = (125, 222, 245)
+        cv2.putText(frame, "NHAN PHIM W", (552, 546), cv2.FONT_HERSHEY_SIMPLEX, 0.72, (48, 86, 115), 2, cv2.LINE_AA)
+        self.assertFalse(vision.detect_free_press(frame))
+        # Confirmed by host Alai on stage
+        with_host = frame.copy()
+        with_host[hy:hy + hh, hx:hx + hw] = vision._host_tpls["IDLE"][0]
+        self.assertTrue(vision.detect_free_press(with_host))
+        # Or confirmed by Vietnamese OCR fallback
+        vision.set_ocr(
+            lambda *, roi, frame, anchor="auto": [SimpleNamespace(text="Nhấn phím W, làm động tác lên", box=(0, 0, 1, 1), score=0.95)]
+        )
+        self.assertTrue(vision.detect_free_press(frame))
+
+    def test_classify_banner_ocr_keywords(self) -> None:
+        self.assertEqual(rv.classify_banner_ocr(["Ghi nhớ động tác hiện tại"]), "LISTEN")
+        self.assertEqual(rv.classify_banner_ocr(["Cùng nhảy nào!"]), "PLAY")
+        self.assertEqual(rv.classify_banner_ocr(["Remember the moves"]), "LISTEN")
+        self.assertEqual(rv.classify_banner_ocr(["Let's Dance!"]), "PLAY")
+        self.assertIsNone(rv.classify_banner_ocr(["Cửa hàng Glenn"]))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -66,8 +66,38 @@ class TestMatchCard(unittest.TestCase):
     def test_no_title_no_card(self) -> None:
         self.assertIsNone(sc.match_card([], LIBRARY))
         self.assertIsNone(sc.match_card(["本场曲目"], LIBRARY))
+        self.assertIsNone(sc.match_card(["Bài hát lượt này"], LIBRARY))
         self.assertIsNone(sc.match_card(["困难节奏"], LIBRARY))
+        self.assertIsNone(sc.match_card(["Độ khó: Dễ"], LIBRARY))
+        self.assertIsNone(sc.match_card(["Nhịp khó"], LIBRARY))
         self.assertIsNone(sc.match_card(["abc", "123"], LIBRARY))
+
+    def test_vietnamese_and_english_titles_and_levels_match_charts(self) -> None:
+        self.assertEqual(
+            sc.match_card(["Cẩm Nang Dạo Chơi Biển Sao", "Độ khó: Dễ"], LIBRARY),
+            ("星空漫游指北", "easy", (1,)),
+        )
+        self.assertEqual(
+            sc.match_card(["Kỳ Nghỉ Hè Không Bài Tập", "Nhịp điệu khó"], LIBRARY),
+            ("没有作业的暑假", "hard", (6,)),
+        )
+        self.assertEqual(
+            sc.match_card(["Đang Đi Hóng Gió", "Trung bình"], LIBRARY),
+            ("放风进行中", "normal", (8,)),
+        )
+        self.assertEqual(
+            sc.match_card(["Homework-Free Summer", "Normal"], LIBRARY),
+            ("没有作业的暑假", "normal", (5,)),
+        )
+        self.assertEqual(
+            sc.match_card(["Let's Go! Party Patrol!", "Hard"], LIBRARY),
+            ("走一起去派对", "hard", (21,)),
+        )
+        # "Không" in title must not falsely match Vietnamese "Khó" (hard).
+        self.assertEqual(
+            sc.match_card(["Kỳ Nghỉ Hè Không Bài Tập"], LIBRARY),
+            ("没有作业的暑假", None, (4, 5, 6)),
+        )
 
 
 class TestSongCardReader(unittest.TestCase):
@@ -79,6 +109,23 @@ class TestSongCardReader(unittest.TestCase):
     def test_the_header_marks_the_card(self) -> None:
         self.assertGreater(self.reader.header_score(_frame(header=True)), 0.95)
         self.assertLess(self.reader.header_score(_frame(header=False)), 0.5)
+
+    def test_wider_vietnamese_header_with_green_equalizer_bars_marks_the_card(self) -> None:
+        assert HEADER is not None
+        frame = _frame(header=False, seed=42)
+        left_eq = HEADER[:, :sc.HEADER_EQ_WIDTH]
+        right_eq = HEADER[:, -sc.HEADER_EQ_WIDTH:]
+        h, w = left_eq.shape[:2]
+        # Paste wider dark header with Vietnamese-width spacing between left & right green bars.
+        y = HEADER_AT[1]
+        frame[y:y + h, 470:810] = (25, 18, 22)
+        frame[y:y + h, 470:470 + w] = left_eq
+        frame[y:y + h, 810 - w:810] = right_eq
+        self.assertGreater(self.reader.header_score(frame), 0.90)
+        ocr = _Ocr(["Kỳ Nghỉ Hè Không Bài Tập", "Nhịp điệu khó"])
+        card = self.reader.poll(frame, 10.0, ocr)
+        assert card is not None
+        self.assertEqual(card.numbers, (6,))
 
     def test_a_card_is_read_once_and_kept_for_its_song(self) -> None:
         ocr = _Ocr(["走一起去派对", "困难节奏"])

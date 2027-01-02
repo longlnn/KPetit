@@ -32,6 +32,7 @@ from numpy.typing import ArrayLike, NDArray
 from kpetit.agent.game_view import ocr_roi, panel_roi, resolve_display_scales, scale_vertical_roi
 from kpetit.agent.img_types import Frame
 from kpetit.agent.rhythm_charts import ChartLibrary
+from kpetit.agent.vi_text import vi_fold_ascii
 from kpetit.agent.zh_text import normalize_zh_ocr
 from kpetit.paths import app_root
 
@@ -39,6 +40,8 @@ if TYPE_CHECKING:
     from kpetit.agent.game_audio import AudioBlock
 
 HEADER_ROI = (540, 118, 200, 52)    # "本场曲目" between its two bars: x 566-714, y 130-156
+WIDE_HEADER_ROI = (380, 118, 520, 52)  # Wider strip for Vietnamese/English headers flanked by green EQ bars
+HEADER_EQ_WIDTH = 30                # Width of each green equalizer icon sliced from song_card_header.png
 TEXT_ROI = (400, 445, 480, 75)      # title (y 455-482) over difficulty (y 490-510), centred on x 640
 CENTER_Y = 360
 ROI_PAD_Y = 4
@@ -52,8 +55,90 @@ SONG_START_SEC = 75.0
 CARD_KEEP_MARGIN_SEC = 15.0         # a card serves sessions until its song is surely over
 TITLE_MIN_RATIO = 0.6               # OCR title similarity (1: the title is in the text)
 TITLE_MIN_MARGIN = 0.15             # over the second best title
-# The difficulty line reads "<level>节奏".
+# The difficulty line reads "<level>节奏" (CN) or localized Vietnamese / English difficulty text.
 LEVEL_WORDS = (("简单", "easy"), ("中等", "normal"), ("普通", "normal"), ("困难", "hard"))
+
+_LATIN_LEVEL_PREFIX_RE = re.compile(r"\b(?:do\s*kho|cap\s*do|muc\s*do|difficulty|level)\b[:：]?")
+_LATIN_LEVEL_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"\b(?:nhip\s*(?:dieu\s*)?de|don\s*gian|easy)\b"), "easy"),
+    (re.compile(r"\b(?:nhip\s*(?:dieu\s*)?trung\s*binh|trung\s*binh|binh\s*thuong|nhip\s*(?:dieu\s*)?vua|normal|medium)\b"), "normal"),
+    (re.compile(r"\b(?:nhip\s*(?:dieu\s*)?kho|hard)\b"), "hard"),
+    (re.compile(r"\bde\b"), "easy"),
+    (re.compile(r"\bvua\b"), "normal"),
+    (re.compile(r"\bkho\b"), "hard"),
+)
+_LATIN_LEVEL_STRIP_RE = re.compile(
+    r"\b(?:do\s*kho|cap\s*do|muc\s*do|nhip\s*dieu|nhip|don\s*gian|trung\s*binh|binh\s*thuong|vua|de|kho|easy|normal|medium|hard|rhythm)\b",
+)
+
+# Vietnamese & English song title aliases mapped to each canonical chart title in charts.json.
+SONG_TITLE_ALIASES: dict[str, tuple[str, ...]] = {
+    "星空漫游指北": (
+        "Cẩm Nang Dạo Chơi Biển Sao",
+        "Hướng Dẫn Dạo Chơi Biển Sao",
+        "Cẩm Nang Du Hành Biển Sao",
+        "Hướng Dẫn Du Hành Biển Sao",
+        "Bí Kíp Dạo Chơi Biển Sao",
+        "Du Hành Biển Sao",
+        "Dạo Chơi Biển Sao",
+        "The Wanderer's Guide to the Starsea",
+    ),
+    "没有作业的暑假": (
+        "Kỳ Nghỉ Hè Không Bài Tập",
+        "Mùa Hè Không Bài Tập",
+        "Nghỉ Hè Không Bài Tập",
+        "Kỳ Nghỉ Hè Không Có Bài Tập",
+        "Homework-Free Summer",
+    ),
+    "放风进行中": (
+        "Đang Đi Hóng Gió",
+        "Đi Hóng Gió",
+        "Ra Ngoài Hóng Gió",
+        "Đang Ra Ngoài Chơi",
+        "Đang Dạo Chơi",
+        "Out and About",
+    ),
+    "我们为什么不跳个舞？": (
+        "Sao Chúng Ta Không Nhảy Nhỉ?",
+        "Tại Sao Chúng Ta Không Nhảy?",
+        "Sao Không Nhảy Một Điệu Nhỉ?",
+        "Sao Ta Không Khiêu Vũ?",
+        "Chúng Ta Cùng Nhảy Nhé?",
+        "Why Don't We Dance?",
+    ),
+    "灵光一现总在下午": (
+        "Cảm Hứng Chợt Lóe Lúc 3 Giờ Chiều",
+        "Ý Tưởng Chợt Lóe Vào Buổi Chiều",
+        "Lóe Sáng Lúc 3 Giờ Chiều",
+        "Cảm Hứng Buổi Chiều",
+        "Eureka 3 Giờ Chiều",
+        "3 PM Eureka",
+    ),
+    "飞行、公路与探险的艺术": (
+        "Nghệ Thuật Bay Lượn Đường Trường Và Thám Hiểm",
+        "Nghệ Thuật Của Bay, Đường Bộ Và Thám Hiểm",
+        "Bánh Xe, Đôi Cánh Và Khát Vọng Phiêu Lưu",
+        "Bay Lượn, Đường Xa Và Thám Hiểm",
+        "Wheels, Wings, and Wanderlust",
+    ),
+    "走一起去派对": (
+        "Đi Thôi! Cùng Đi Tiệc Nào!",
+        "Cùng Đi Tiệc Nào",
+        "Đi Tiệc Cùng Nhau Nào",
+        "Đi Thôi! Đội Tuần Tra Tiệc Tùng!",
+        "Biệt Đội Tiệc Tùng",
+        "Let's Go! Party Patrol!",
+    ),
+    "你看窗外阳光正好": (
+        "Một Ngày Đẹp Trời Khác",
+        "Nhìn Kìa Ngoài Cửa Sổ Nắng Đẹp Quá",
+        "Ngoài Cửa Sổ Nắng Thật Đẹp",
+        "Ánh Nắng Ngoài Cửa Sổ",
+        "Ngày Nắng Đẹp",
+        "Another Beautiful Day",
+    ),
+}
+_CJK_RE = re.compile(r"[\u3400-\u9fff]")
 
 # The card's sound: log band energies of 20 ms blocks (see ``SongCardCue``).
 CUE_TEMPLATE = "song_card.npy"
@@ -91,9 +176,40 @@ def _norm(text: str) -> str:
     return re.sub(r"[\W_]+", "", normalize_zh_ocr(text or ""))
 
 
+def _fold_words(text: str) -> str:
+    """Fold Vietnamese diacritics to lowercase ASCII while keeping word boundaries."""
+    import unicodedata
+
+    replaced = unicodedata.normalize("NFC", text or "").replace("đ", "d").replace("Đ", "d")
+    decomposed = unicodedata.normalize("NFD", replaced)
+    stripped = "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
+    return re.sub(r"[^a-z0-9]+", " ", stripped.casefold()).strip()
+
+
+def _detect_level(texts: Sequence[str], lines_zh: Sequence[str]) -> tuple[str | None, int | None]:
+    """Extract difficulty level across Chinese, Vietnamese, and English OCR lines.
+
+    Returns ``(level, line_index)`` where ``line_index`` is the line that carried the
+    difficulty (if found on a specific line, preferring bottom lines first).
+    """
+    joined_zh = "".join(lines_zh)
+    zh_level = next((lvl for word, lvl in LEVEL_WORDS if word in joined_zh), None)
+    if zh_level is not None:
+        return zh_level, None
+    for idx in range(len(texts) - 1, -1, -1):
+        cleaned = _LATIN_LEVEL_PREFIX_RE.sub(" ", _fold_words(texts[idx]))
+        if not cleaned:
+            continue
+        for pat, lvl in _LATIN_LEVEL_PATTERNS:
+            if pat.search(cleaned):
+                return lvl, idx
+    return None, None
+
+
 def match_card(texts: Sequence[str], library: ChartLibrary) -> tuple[str, str | None, tuple[int, ...]] | None:
     """``(song, level, chart numbers)`` the card's OCR lines name, or None.
 
+    Supports Simplified Chinese, Vietnamese, and English song titles and difficulty labels.
     The title must reach ``TITLE_MIN_RATIO`` and lead the next title by
     ``TITLE_MIN_MARGIN``; the level is the first difficulty word read (None: all of the
     song's charts).
@@ -102,17 +218,56 @@ def match_card(texts: Sequence[str], library: ChartLibrary) -> tuple[str, str | 
     if not lines:
         return None
     joined = "".join(lines)
-    level = next((lvl for word, lvl in LEVEL_WORDS if word in joined), None)
+    level, level_line_idx = _detect_level(texts, lines)
+
+    latin_lines: list[str] = []
+    for idx, raw in enumerate(texts):
+        folded_words = _fold_words(raw)
+        if not folded_words:
+            continue
+        if idx == level_line_idx:
+            # Strip difficulty words in case title and difficulty were merged onto one OCR line.
+            stripped = _LATIN_LEVEL_STRIP_RE.sub(" ", folded_words)
+            compact = re.sub(r"\s+", "", stripped)
+            if compact:
+                latin_lines.append(compact)
+        else:
+            compact = vi_fold_ascii(raw)
+            if compact:
+                latin_lines.append(compact)
+    latin_joined = "".join(latin_lines)
+
     scored: list[tuple[float, str]] = []
     for song in sorted({c.song for c in library.charts}):
-        title = _norm(song)
-        if not title:
-            continue
-        best = max(
-            1.0 if title in line else difflib.SequenceMatcher(None, title, line).ratio()
-            for line in [*lines, joined]
-        )
-        scored.append((best, song))
+        candidates = (song, *SONG_TITLE_ALIASES.get(song, ()))
+        best = 0.0
+        for cand in candidates:
+            if _CJK_RE.search(cand):
+                title = _norm(cand)
+                if not title:
+                    continue
+                score = max(
+                    1.0 if title in line else difflib.SequenceMatcher(None, title, line).ratio()
+                    for line in [*lines, joined]
+                )
+            else:
+                if not latin_lines:
+                    continue
+                title = vi_fold_ascii(cand)
+                if len(title) < 6:
+                    continue
+                score = max(
+                    (
+                        1.0
+                        if (title == line or (len(title) >= 8 and title in line))
+                        else difflib.SequenceMatcher(None, title, line).ratio()
+                    )
+                    for line in [*latin_lines, latin_joined]
+                )
+            if score > best:
+                best = score
+        if best > 0.0:
+            scored.append((best, song))
     if not scored:
         return None
     scored.sort(reverse=True)
@@ -247,7 +402,16 @@ class SongCardReader:
     ) -> None:
         self.library = library
         self._header = _load_template(image_root / "song_card_header.png")
+        self._eq_pair: tuple[Frame, Frame] | None = (
+            (
+                np.ascontiguousarray(self._header[:, :HEADER_EQ_WIDTH]),
+                np.ascontiguousarray(self._header[:, -HEADER_EQ_WIDTH:]),
+            )
+            if self._header is not None and self._header.shape[1] >= HEADER_EQ_WIDTH * 2 + 20
+            else None
+        )
         self._scaled: tuple[tuple[float, float], Frame] | None = None
+        self._scaled_eq: tuple[tuple[float, float], tuple[Frame, Frame]] | None = None
         self._vertical_scale = vertical_scale_fn or (lambda: 1.0)
         self._horizontal_scale_fn = horizontal_scale_fn
         self.card: SongCard | None = None
@@ -279,6 +443,59 @@ class SongCardReader:
             )
         return self._scaled[1]
 
+    def _eq_templates(self, scale: float, horizontal_scale: float = 1.0) -> tuple[Frame, Frame] | None:
+        pair = self._eq_pair
+        if pair is None or (scale == 1.0 and horizontal_scale == 1.0):
+            return pair
+        key = (scale, horizontal_scale)
+        if self._scaled_eq is None or self._scaled_eq[0] != key:
+            left, right = pair
+            h, w = left.shape[:2]
+            size = (max(1, round(w * horizontal_scale)), max(1, round(h * scale)))
+            self._scaled_eq = (
+                key,
+                (
+                    cv2.resize(left, size, interpolation=cv2.INTER_LINEAR),
+                    cv2.resize(right, size, interpolation=cv2.INTER_LINEAR),
+                ),
+            )
+        return self._scaled_eq[1]
+
+    def _equalizer_header_score(self, frame: Frame, scale: float, hscale: float) -> float:
+        """Language-independent header match using the two green equalizer bars flanking the title."""
+        eq_pair = self._eq_templates(scale, hscale)
+        if eq_pair is None or frame.ndim != 3:
+            return 0.0
+        left_tpl, right_tpl = eq_pair
+        x, y, w, h = card_roi(WIDE_HEADER_ROI, scale, hscale)
+        crop = frame[y:y + h, x:x + w]
+        mid = crop.shape[1] // 2
+        if (
+            crop.shape[0] < left_tpl.shape[0]
+            or mid < left_tpl.shape[1]
+            or (crop.shape[1] - mid) < right_tpl.shape[1]
+        ):
+            return 0.0
+        left_res = cv2.matchTemplate(crop[:, :mid], left_tpl, cv2.TM_CCOEFF_NORMED)
+        right_res = cv2.matchTemplate(crop[:, mid:], right_tpl, cv2.TM_CCOEFF_NORMED)
+        left_valid = np.where(np.isfinite(left_res), left_res, 0.0)
+        right_valid = np.where(np.isfinite(right_res), right_res, 0.0)
+        _, left_score, _, left_loc = cv2.minMaxLoc(left_valid)
+        _, right_score, _, right_loc = cv2.minMaxLoc(right_valid)
+        pair_score = float(min(left_score, right_score))
+        if pair_score < HEADER_THRESHOLD:
+            return pair_score
+        if abs(int(left_loc[1]) - int(right_loc[1])) > max(4, round(4 * scale)):
+            return 0.0
+        inner_left = int(left_loc[0]) + left_tpl.shape[1]
+        inner_right = mid + int(right_loc[0])
+        if inner_right - inner_left < max(40, round(60 * hscale)):
+            return 0.0
+        strip = crop[int(left_loc[1]):int(left_loc[1]) + left_tpl.shape[0], inner_left:inner_right]
+        if strip.size == 0 or float(np.median(strip)) > 95.0:
+            return 0.0
+        return pair_score
+
     def header_score(self, frame: Frame) -> float:
         """Template match of the card's header (0 when the frame cannot hold it)."""
         scale, hscale = self._scales()
@@ -291,7 +508,10 @@ class SongCardReader:
             return 0.0
         result = cv2.matchTemplate(crop, tpl, cv2.TM_CCOEFF_NORMED)
         valid = np.where(np.isfinite(result), result, 0.0)
-        return float(valid.max())
+        full_score = float(valid.max())
+        if full_score >= HEADER_THRESHOLD:
+            return full_score
+        return max(full_score, self._equalizer_header_score(frame, scale, hscale))
 
     def note_cue(self, t: float) -> None:
         """A card appeared at ``t`` (session clock; see ``SongCardCue``): read the next frames."""
