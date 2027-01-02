@@ -660,6 +660,28 @@ class RhythmVision:
                 return BannerHit(ocr_phase)
         return None
 
+    def free_press_score(self, frame: Frame) -> float:
+        """Masked NCC of the free-press W key hint; 0 when it is absent or a banner shows."""
+        if (
+            self._free_tpl is None
+            or frame.ndim != 3
+            or frame.shape[0] < 720
+            or frame.shape[1] < 1280
+        ):
+            return 0.0
+        if self.detect_banner_fast(frame) is not None:
+            return 0.0
+        scale, hscale = self._scales()
+        if (scale, hscale) != self._free_scale:
+            self._scaled_free = self._scale_banner(self._free_tpl, scale, hscale)
+            self._free_scale = (scale, hscale)
+        if self._scaled_free is None:
+            return 0.0
+        # Bottom-centre hint row: bottom-anchored vertically (16:10), centred horizontally
+        # (21:9 squeezes centred UI by horizontal_scale).
+        roi = panel_roi(scale_bottom_anchored_roi(FREE_PRESS_ROI, scale, pad_y=3), hscale)
+        return self._match_masked_roi(frame, roi, self._scaled_free)
+
     def _detect_free_press_multilang(self, frame: Frame) -> bool:
         """Detect the warm-yellow bottom-centre free-press pill in Vietnamese/English clients."""
         if (
