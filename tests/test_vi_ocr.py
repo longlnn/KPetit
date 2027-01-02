@@ -5,7 +5,13 @@ import json
 from pathlib import Path
 import unittest
 
-from kpetit.agent.vi_text import normalize_vi_game_name, normalize_vi_ocr, vi_compact, vi_fold_ascii
+from kpetit.agent.vi_text import (
+    normalize_vi_game_name,
+    normalize_vi_ocr,
+    translate_zh_to_vi_name,
+    vi_compact,
+    vi_fold_ascii,
+)
 from kpetit.agent.zh_text import normalize_zh_ocr, normalize_zh_recipe_name, zh_text_matches
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -181,6 +187,29 @@ class ViOcrTests(unittest.TestCase):
             )
             page = ResultPage("first_cook", (640, 610), text_key("Lần đầu nấu được Bánh Quy Đám Mây"))
             self.assertTrue(page.names("云朵小饼干"))
+
+    def test_item_labels_vietnamese_translation(self):
+        # Official Petit Planet Vietnamese names for flowers, buds, plants, seeds, crops, trees, items & cards
+        self.assertEqual(translate_zh_to_vi_name("黄百合"), "Bách Hợp Vàng")
+        self.assertEqual(translate_zh_to_vi_name("黄百合株"), "Cây Bách Hợp Vàng")
+        self.assertEqual(translate_zh_to_vi_name("黄百合花苞"), "Nụ Bách Hợp Vàng")
+        self.assertEqual(translate_zh_to_vi_name("白冰凌花苞"), "Nụ Adonis Băng Trắng")
+        self.assertEqual(translate_zh_to_vi_name("黄百合种子"), "Hạt Giống Bách Hợp Vàng")
+        self.assertEqual(translate_zh_to_vi_name("银杏树"), "Cây Ngân Hạnh")
+        self.assertEqual(translate_zh_to_vi_name("丰硕小麦株"), "Cây Lúa Mì Tươi Tốt")
+        self.assertEqual(translate_zh_to_vi_name("三色锦鲤"), "Cá Koi Calico")
+        self.assertEqual(translate_zh_to_vi_name("【已拥有：12】"), "Đã có: 12")
+        self.assertEqual(
+            translate_zh_to_vi_name("创想卡·星夜捕虫网", compact=True),
+            "Thẻ · Vợt Côn Trùng Đêm Sao",
+        )
+        self.assertEqual(
+            translate_zh_to_vi_name("创想卡·星夜捕虫网", compact=False),
+            "Thẻ Ý Tưởng · Vợt Côn Trùng Đêm Sao",
+        )
+        # Glenn & gardening shop Vietnamese OCR normalization
+        self.assertEqual(normalize_zh_ocr("Glenn"), "格连")
+        self.assertEqual(normalize_zh_ocr("Làm Vườn Rực Rỡ"), "缤纷园艺")
 
 
 if __name__ == "__main__":

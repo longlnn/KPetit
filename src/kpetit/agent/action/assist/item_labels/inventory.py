@@ -14,6 +14,8 @@ import numpy as np
 from kpetit.agent.flower_vision import flower_features as _features
 from kpetit.agent.local_ocr import read_line_label
 from kpetit.agent.shared.item_cell import DIGIT_TEMPLATES
+from kpetit.agent.vi_text import normalize_vi_game_name
+from kpetit.agent.zh_text import normalize_zh_ocr
 
 # Only the atlas's two plant stages get swatches. Never infer them from
 # colour words in a generic food, picked flower, planter or furniture name.
@@ -458,11 +460,12 @@ class GardenShop:
     def cards(self, view, known):
         if not known or not self.selected(view):
             return None
-        tab = view[81:109, -321:-234]
+        tab = view[78:112, -365:-200]
         key = tab.tobytes()
         if self.tab_key != key:
             self.tab_key = key
-            self.active = self.ocr.read(tab) == "缤纷园艺"
+            tab_text = self.ocr.read(tab)
+            self.active = tab_text == "缤纷园艺" or "缤纷园艺" in normalize_zh_ocr(tab_text)
         if not self.active:
             return None
         result = []
@@ -488,7 +491,8 @@ class GardenShop:
                 if key not in self.titles:
                     if len(self.titles) >= 96:
                         self.titles.pop(next(iter(self.titles)))
-                    self.titles[key] = self.ocr.read(title)
+                    raw_title = self.ocr.read(title)
+                    self.titles[key] = normalize_vi_game_name(raw_title) if raw_title else ""
                 name = self.titles[key]
                 count = known.get(name)
                 if name.endswith("种子") and count and count > 0:
@@ -810,7 +814,14 @@ class Collection:
         key = (npc.tobytes(), title.tobytes())
         if key != self.shop_key:
             self.shop_key = key
-            self.offer = self.ocr.read(title) if self.ocr.read(npc) == "格连" else ""
+            npc_text = self.ocr.read(npc)
+            is_glenn = (
+                npc_text == "格连"
+                or "格连" in normalize_zh_ocr(npc_text)
+                or "glenn" in npc_text.casefold()
+            )
+            raw_offer = self.ocr.read(title) if is_glenn else ""
+            self.offer = normalize_vi_game_name(raw_offer) if raw_offer else ""
         count = self.known.get(self.offer)
         if count and self.offer:
             return [(x, y, f"【已拥有：{count}】")]

@@ -94,6 +94,7 @@ VI_EXACT_UI_ALIASES: dict[str, str] = {
     "biển sao": "星海唤舟",
     "vịnh sao": "星湾",
     "kỳ vật": "奇物商城",
+    "glenn": "格连",
     "nhà nhỏ": "小栖地",
     "thông báo": "提示",
     # Album sections & short tab titles (Omnidex / 万象收藏)
@@ -473,6 +474,10 @@ VI_PHRASE_UI_ALIASES: dict[str, str] = {
     "cửa hàng kỳ vật": "奇物商城",
     "tiệm của glenn": "格连商店",
     "cửa hàng glenn": "格连商店",
+    "làm vườn rực rỡ": "缤纷园艺",
+    "làm vườn": "缤纷园艺",
+    "vườn hoa": "缤纷园艺",
+    "trồng hoa": "缤纷园艺",
     "gọi thuyền biển sao": "星海唤舟",
     "góc phố nhỏ": "小街角",
     # Mail / Claims / Bazaar / Redeem
@@ -673,6 +678,62 @@ def _load_vi_game_names() -> tuple[
     # Index for conservative fuzzy nameplate matching on folded ASCII keys
     fuzzy_items = tuple(ascii_map.items())
     return compact_map, ascii_map, short_ascii_map, substring_items, fuzzy_items
+
+
+@lru_cache(maxsize=1)
+def _load_zh_to_vi_names() -> dict[str, str]:
+    """Load official Petit Planet Simplified Chinese -> Vietnamese display name map."""
+    zh_to_vi: dict[str, str] = {}
+    path = app_root() / "resource" / "data" / "vi_names.json"
+    if not path.is_file():
+        return zh_to_vi
+    try:
+        data: Any = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return zh_to_vi
+    if not isinstance(data, dict):
+        return zh_to_vi
+    for section in ("names", "living_names", "album_sets"):
+        mapping = data.get(section)
+        if not isinstance(mapping, dict):
+            continue
+        for zh_name, vi_name in mapping.items():
+            if isinstance(zh_name, str) and isinstance(vi_name, str) and zh_name.strip() and vi_name.strip():
+                zh_to_vi.setdefault(zh_name.strip(), vi_name.strip())
+    return zh_to_vi
+
+
+_OWNED_BADGE_RE = re.compile(r"^【已拥有[：:]\s*(\d+)】$")
+
+
+def translate_zh_to_vi_name(name: str, *, compact: bool = False) -> str:
+    """Translate a canonical Simplified Chinese game item/flower/plant name to official Petit Planet Vietnamese."""
+    if not name:
+        return name
+    owned = _OWNED_BADGE_RE.match(name)
+    if owned:
+        return f"Đã có: {owned.group(1)}"
+    for prefix in ("创想卡·", "创想卡：", "创想卡:"):
+        if name.startswith(prefix):
+            inner = translate_zh_to_vi_name(name[len(prefix) :], compact=False)
+            return ("Thẻ · " if compact else "Thẻ Ý Tưởng · ") + inner
+    zh_to_vi = _load_zh_to_vi_names()
+    direct = zh_to_vi.get(name)
+    if direct is not None:
+        return direct
+    for suffix, vi_prefix in (
+        ("种子", "Hạt Giống "),
+        ("花苞", "Nụ "),
+        ("苞", "Nụ "),
+        ("幼苗", "Mầm "),
+        ("株", "Cây "),
+        ("苗", "Mầm "),
+    ):
+        if name.endswith(suffix) and len(name) > len(suffix):
+            base = zh_to_vi.get(name[: -len(suffix)])
+            if base is not None:
+                return vi_prefix + base
+    return name
 
 
 def _fuzzy_match_vi_name(fk: str, fuzzy_items: tuple[tuple[str, str], ...]) -> str | None:

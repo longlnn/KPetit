@@ -19,6 +19,7 @@ from kpetit.agent.recipe_hint_window import (
     to_screen,
     u,
 )
+from kpetit.agent.vi_text import translate_zh_to_vi_name, vi_fold_ascii
 
 ptr = c.POINTER
 create = api(
@@ -94,12 +95,35 @@ class Bitmap:
 
 @lru_cache(maxsize=256)
 def chip(text, color, height, limit, hit):
-    # Paint once per appearance. Motion only copies pre-rendered chips.
+    # Paint once per appearance. Measure actual GDI text width so multi-word
+    # Vietnamese names stay sharp and readable instead of shrinking by char count.
     pad = max(2, height // 5)
-    width = min(limit, max(2 * height, round(len(text) * height * 0.75) + 2 * pad))
-    size = max(7, min(round(height * 0.72), (width - 2 * pad) // max(1, len(text))))
+    avail = max(16, limit - 2 * pad - 2)
+    font_name = "Segoe UI"
+    min_size = 9
+    size = max(min_size, round(height * 0.76))
+    measure_dc = make_dc(None)
+    measured_w = 0
+    try:
+        for attempt in range(2):
+            probe = font(-size, 0, 0, 0, 700, 0, 0, 0, 1, 0, 0, 4, 0, font_name)
+            prior_probe = select(measure_dc, probe)
+            try:
+                rc = t.RECT(0, 0, 0, 0)
+                draw(measure_dc, text, -1, c.byref(rc), 0xC20)  # DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX
+                measured_w = int(rc.right)
+            finally:
+                select(measure_dc, prior_probe)
+                delete(probe)
+            if attempt == 0 and measured_w > avail:
+                size = max(min_size, int(size * avail / max(1, measured_w)))
+            else:
+                break
+    finally:
+        delete_dc(measure_dc)
+    width = min(limit, max(2 * height, measured_w + 2 * pad + 4))
     tile = Bitmap(width, height)
-    f = font(-size, 0, 0, 0, 700, 0, 0, 0, 1, 0, 0, 4, 0, "Microsoft YaHei UI")
+    f = font(-size, 0, 0, 0, 700, 0, 0, 0, 1, 0, 0, 4, 0, font_name)
     prior = select(tile.dc, f)
     try:
         pixels = tile.pixels
@@ -115,7 +139,9 @@ def chip(text, color, height, limit, hit):
         text_color(tile.dc, 0x29221E if dark else 0xFFFFFF)
         background(tile.dc, 1)
         alpha = pixels[:, :, 3].copy()
-        draw(tile.dc, text, -1, c.byref(t.RECT(0, 0, width, height)), 0x825)
+        text_rect = t.RECT(pad, 0, max(pad + 1, width - pad), height)
+        # DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS
+        draw(tile.dc, text, -1, c.byref(text_rect), 0x8825)
         g.GdiFlush()
         # GDI clears alpha on text; restore it only inside the chip.
         # Preserve the rounded edge coverage while restoring GDI text.
@@ -259,19 +285,27 @@ class Window:
         if self.last == key:
             return
         offset, dy, limit = {
-            "B": (34, 13, 66),
-            "S": (54, 18, 83),
-            "E": (44, 14, 83),
-            "N": (0, 19, 119),
+            "B": (34, 15, 92),
+            "S": (54, 18, 108),
+            "E": (44, 15, 108),
+            "N": (0, 19, 130),
             "G": (0, 23, 180),
         }[mode]
         if hover:
-            dy, limit = 20, 164
+            dy, limit = 22, 280
+        query_folded = vi_fold_ascii(query) if query else ""
         pieces = []
         for px, py, name in tags:
-            hit = bool(query and query in name.casefold())
+            text = translate_zh_to_vi_name(name, compact=not hover)
+            hit = bool(
+                query
+                and (
+                    query in text.casefold()
+                    or (query_folded and query_folded in vi_fold_ascii(text))
+                    or query in name.casefold()
+                )
+            )
             color = "175852" if shop else colors.get(name, "2b302c")
-            text = name if hover else name.replace("创想卡·", "卡·")
             badge = chip(text, color, max(11, round(dy * sy)), max(30, round(limit * sx)), hit)
             bh, bw = badge.shape[:2]
             left = max(0, min(width - bw, round(px * sx - bw / 2)))

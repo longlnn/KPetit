@@ -4,6 +4,7 @@ import { LivingIconDownloads } from '@/components/items/LivingIconDownloads';
 import type { LabelSnapshot } from '@/services/itemLabels';
 import { labelFamilies, pairCount, pairRoutes } from '@/features/assist/labelPairs';
 import { getFamilyName, getColorName } from '@/catalog/flowerLabels';
+import { localizedItemName } from '@/catalog/gameNames';
 import {
   COLOR_SWATCHES,
   getFlowerQualityIndex,
@@ -28,7 +29,7 @@ function Color({ family, shade }: { family: FlowerFamilyId; shade: FlowerColorId
 type Selection = { family: FlowerFamilyId; setFamily: (id: FlowerFamilyId) => void };
 
 function Pairs({ stock, family, setFamily }: Selection & { stock: Record<string, number> }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const entries = Object.entries(stock);
   const pending = entries.filter(([name, q]) => q < 0 && name.includes(getFamilyDef(family).name));
   const types = (suffix: string) => entries.filter(([n, q]) => q > 0 && n.endsWith(suffix)).length;
@@ -39,6 +40,23 @@ function Pairs({ stock, family, setFamily }: Selection & { stock: Record<string,
     t('residentAssist.itemLabels.gold'),
   ];
   const count = (n: number | null) => (n === null ? '—' : t('residentAssist.itemLabels.count', { n }));
+  const formatPendingName = (raw: string) => {
+    const lang = i18n.language;
+    const isVi = lang.toLowerCase().startsWith('vi');
+    for (const [suffix, kind, viPrefix] of [
+      ['种子', 'seed', 'Hạt Giống '],
+      ['花苞', 'bud', 'Nụ '],
+      ['苞', 'bud', 'Nụ '],
+      ['株', 'plant', 'Cây '],
+    ] as const) {
+      if (raw.endsWith(suffix) && raw.length > suffix.length) {
+        const base = localizedItemName(raw.slice(0, -suffix.length), null, lang);
+        if (isVi) return `${viPrefix}${base}`;
+        return `${base} (${t(`residentAssist.itemLabels.${kind}`)})`;
+      }
+    }
+    return localizedItemName(raw, null, lang);
+  };
   const routes = pairRoutes(family);
   return (
     <>
@@ -110,7 +128,8 @@ function Pairs({ stock, family, setFamily }: Selection & { stock: Record<string,
       </table>
       {pending.length > 0 && (
         <p className="mb-1 text-warning">
-          {pending.map(([n]) => n).join('、')} {t('residentAssist.itemLabels.pending')}
+          {pending.map(([n]) => formatPendingName(n)).join(', ')}{' '}
+          {t('residentAssist.itemLabels.pending')}
         </p>
       )}
       <p className="leading-5 text-text-secondary">{t('residentAssist.itemLabels.tip')}</p>
