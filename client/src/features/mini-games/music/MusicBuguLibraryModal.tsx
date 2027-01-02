@@ -29,6 +29,7 @@ import {
 } from '@/features/mini-games/music/core/buguLibrary';
 import {
   localizeBuguSong,
+  normalizeViSearchText,
   type LocalizedBuguSongView,
 } from '@/features/mini-games/music/core/buguViTranslations';
 
@@ -109,12 +110,13 @@ export function MusicBuguLibraryModal({ open, onClose, onSelect }: MusicBuguLibr
   const hasMultipleSources = sourceCounts.builtin > 0 && sourceCounts.community > 0;
 
   const visibleSongs = useMemo(() => {
-    const needle = query.trim().toLocaleLowerCase();
+    const rawNeedle = query.trim().toLocaleLowerCase();
+    const foldedNeedle = normalizeViSearchText(query.trim());
     return displaySongs.filter(({ song, view }) => {
       if (instrument !== 'all' && song.instrument !== instrument) return false;
       if (source !== 'all' && song.source !== source) return false;
       if (difficulty !== 0 && song.difficulty !== difficulty) return false;
-      if (!needle) return true;
+      if (!rawNeedle) return true;
       return [
         view.title,
         view.subtitle,
@@ -124,7 +126,11 @@ export function MusicBuguLibraryModal({ open, onClose, onSelect }: MusicBuguLibr
         song.subtitle,
         song.author,
         ...song.tags,
-      ].some((text) => text?.toLocaleLowerCase().includes(needle));
+      ].some(
+        (text) =>
+          text?.toLocaleLowerCase().includes(rawNeedle) ||
+          (text ? normalizeViSearchText(text).includes(foldedNeedle) : false),
+      );
     });
   }, [difficulty, displaySongs, instrument, query, source]);
   const filtersActive =

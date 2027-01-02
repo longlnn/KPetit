@@ -15,6 +15,7 @@ import {
 } from '@/features/mini-games/music/core/buguLibrary';
 import {
   localizeBuguSong,
+  normalizeViSearchText,
   translateBuguTitleToVi,
 } from '@/features/mini-games/music/core/buguViTranslations';
 
@@ -326,11 +327,36 @@ describe('Bugu Tunes Vietnamese title localization', () => {
   it('translates community titles with version suffixes and keeps non-Vietnamese locales untouched', () => {
     expect(translateBuguTitleToVi('青花瓷（完整版）')).toBe('Sứ Thanh Hoa (Bản đầy đủ)');
     expect(translateBuguTitleToVi('起风了（吉他伴奏）')).toBe('Gió Nổi Rồi (Đệm Guitar)');
+    expect(translateBuguTitleToVi('晴天（部分）')).toBe('Ngày Nắng (Một phần)');
+    expect(translateBuguTitleToVi('大鱼（节选）')).toBe('Đại Ngư (Cá Lớn) (Trích đoạn)');
     expect(
       localizeBuguSong(
         { id: 'd4ng0fam', title: '团子大家族', bpm: 120, sheet: '1', instrument: 'recorder', tags: ['动漫'] },
         'zh-CN',
       ).title,
     ).toBe('团子大家族');
+  });
+
+  it('translates curated community songs, compound tags, and normalizes Vietnamese search text', () => {
+    const view = localizeBuguSong(
+      {
+        id: 'tdd67cql',
+        title: '花之塔',
+        subtitle: '花の塔 · 《莉可丽丝》片尾曲 · 作词/作曲 さユり',
+        author: '佚名',
+        bpm: 120,
+        sheet: '1 2 3',
+        instrument: 'recorder',
+        source: 'community',
+        tags: ['动漫', '治愈；久石让；宫崎骏电影', '进阶', '无'],
+      },
+      'vi-VN',
+    );
+    expect(view.title).toBe('Tháp Hoa (Hana no Tou)');
+    expect(view.originalTitle).toBe('花之塔');
+    expect(view.subtitle).toBe('Lycoris Recoil ED · Sayuri');
+    expect(view.author).toBe('Khuyết danh');
+    expect(view.tags).toEqual(['Anime', 'Chữa lành', 'Joe Hisaishi', 'Phim Miyazaki', 'Nâng cao']);
+    expect(normalizeViSearchText('Đóa Hoa Ngày Ấy · Gió Nổi Rồi')).toBe('doa hoa ngay ay · gio noi roi');
   });
 });
